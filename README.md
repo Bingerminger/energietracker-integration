@@ -1,12 +1,17 @@
 # Energietracker for Home Assistant
 
-[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Bingerminger&repository=energietracker-integration&category=integration)
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Bingerminger&repository=energietracker-integration&category=integration)
+<!-- One button for both: the address hacs_repository opens HACS up to Home Assistant 2026.10 and the
+     Marketplace from 2026.11 on; marketplace_repository is unknown before 2026.11. -->
+[![Open your Home Assistant instance and open this repository in the Marketplace (formerly HACS).](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Bingerminger&repository=energietracker-integration&category=integration)
 
 **English** · [Deutsch](#deutsch)
 
-**Energietracker sensors in Home Assistant, without YAML.** To do, next
-appointment, balance per meter with the expected and the measured balance,
+**The billing companion for your Home Assistant energy data:** balance,
+forecast and deadlines from your self-hosted Energietracker as sensors.
+Energietracker also reads your bills in its inbox and answers your AI
+assistant via MCP. No cloud, no YAML.
+
+The sensors: to do, next appointment, balance per meter with the expected and the measured balance,
 consumption this year, 12-month forecast and days since the last reading;
 stock and fill level of oil and pellet tanks, the forecast of a group contract
 and the payouts of the feed-in.
@@ -28,8 +33,8 @@ self-hosted energy cockpit for your home; this custom integration reads it.
 ## Installation
 
 **Search for “Energietracker” in the Marketplace (formerly HACS).** The
-integration is in the default list of the Marketplace. The buttons above open
-it directly: the first in the Marketplace, the second in HACS.
+integration is in the default list of the Marketplace. The button above opens
+it directly: in the Marketplace, and in HACS up to Home Assistant 2026.10.
 
 1. Marketplace → search for **Energietracker** → **Download**, then restart
    Home Assistant.
@@ -168,6 +173,10 @@ ideas for Energietracker itself to the
 [Discussions](https://github.com/Bingerminger/energietracker/discussions) of the
 main project.
 
+## Stars on GitHub
+
+**A star on GitHub helps others find Energietracker:** for [this integration](https://github.com/Bingerminger/energietracker-integration), whose stars the Marketplace (formerly HACS) shows, and for [Energietracker](https://github.com/Bingerminger/energietracker) itself.
+
 ## Privacy
 
 The integration only talks to the address you enter. Nothing leaves your home
@@ -180,6 +189,12 @@ The integration counts its own versions (SemVer, from 1.0.0). It reads only
 the stable interfaces `GET /api/summary` and `GET /api/todo` of Energietracker,
 which only grow: a new Energietracker release needs no new integration
 release.
+
+- **1.2.0:** a category in the Marketplace (**Energy → Meters & monitoring**);
+  the devices are registered the way Home Assistant 2026.11 introduced, before
+  the old way is deprecated in 2026.12; one button in this README for the
+  Marketplace and HACS. Sensors, entity ids and values stay the same.
+- Earlier versions: [releases](https://github.com/Bingerminger/energietracker-integration/releases).
 
 ## Development
 
@@ -199,8 +214,12 @@ GNU Affero General Public License v3.0 or later, like Energietracker itself
 
 ## Deutsch
 
-**Energietracker-Sensoren in Home Assistant, ohne YAML.** Zu tun, nächster
-Termin, Saldo je Zähler mit erwartetem und gemessenem Saldo, Verbrauch seit
+**Der Begleiter zur Abrechnung für deine Energiedaten in Home Assistant:**
+Saldo, Prognose und Fristen aus deinem selbst gehosteten Energietracker als
+Sensoren. Der Energietracker liest außerdem deine Rechnungen im Posteingang
+und antwortet deinem KI-Assistenten über MCP. Keine Cloud, kein YAML.
+
+Die Sensoren: Zu tun, nächster Termin, Saldo je Zähler mit erwartetem und gemessenem Saldo, Verbrauch seit
 Jahresbeginn, Prognose 12 Monate und Tage seit der letzten Ablesung; Bestand
 und Füllstand von Öl- und Pellettanks, die Prognose eines Gruppenvertrags und
 die Auszahlungen der Einspeisung. Braucht den Energietracker 3.9.0 oder neuer
@@ -224,8 +243,8 @@ aus.
 ### Installation
 
 **Im Marketplace (ehemals HACS) nach „Energietracker“ suchen.** Die
-Integration steht in der Standardliste des Marketplace. Die Knöpfe oben öffnen
-sie direkt: der erste im Marketplace, der zweite in HACS.
+Integration steht in der Standardliste des Marketplace. Der Knopf oben öffnet
+sie direkt: im Marketplace, bis Home Assistant 2026.10 in HACS.
 
 1. Marketplace → nach **Energietracker** suchen → **Herunterladen**, dann Home
    Assistant neu starten.
@@ -364,6 +383,10 @@ Ideen für den Energietracker selbst in die
 [Discussions](https://github.com/Bingerminger/energietracker/discussions) des
 Hauptprojekts.
 
+### Sterne auf GitHub
+
+**Ein Stern auf GitHub hilft anderen, den Energietracker zu finden:** für [diese Integration](https://github.com/Bingerminger/energietracker-integration), deren Sterne der Marketplace (ehemals HACS) zeigt, und für den [Energietracker](https://github.com/Bingerminger/energietracker) selbst.
+
 ### Datenschutz
 
 Die Integration spricht nur die Adresse an, die du einträgst. Nichts verlässt
@@ -376,6 +399,13 @@ Die Integration zählt eigene Versionen (SemVer, ab 1.0.0). Sie liest nur die
 stabilen Schnittstellen `GET /api/summary` und `GET /api/todo` des
 Energietrackers, die nur wachsen: Ein neues Release des Energietrackers braucht
 kein neues Release der Integration.
+
+- **1.2.0:** eine Kategorie im Marketplace (**Energie → Zähler & Überwachung**);
+  die Geräte werden auf dem Weg angelegt, den Home Assistant 2026.11 eingeführt
+  hat, bevor der alte Weg in 2026.12 abgekündigt wird; ein Knopf in diesem
+  README für Marketplace und HACS. Sensoren, Entitäts-IDs und Werte bleiben
+  gleich.
+- Frühere Versionen: [Releases](https://github.com/Bingerminger/energietracker-integration/releases).
 
 ### Lizenz
 

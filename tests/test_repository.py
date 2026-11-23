@@ -38,6 +38,15 @@ MENU_3_12 = {
     "pt": ("Ligações → Home Assistant", "Ligações → Chaves → Chaves de API para scripts"),
 }
 
+#: Categories of the Marketplace the integration may use, as listed on
+#: https://contributors.home-assistant.io/core/integrations/categories/ and in
+#: INTEGRATION_CATEGORIES of the HACS action (both seen 2026-11-23). Add a
+#: category here, with its source, before it goes into manifest.json.
+KNOWN_CATEGORIES = {
+    "energy", "energy.backup_power", "energy.energy_prices", "energy.ev_charging", "energy.meters_monitoring",
+    "energy.solar_batteries", "water", "water.meters_leak_detection", "finance",
+}
+
 _SPEC = importlib.util.spec_from_file_location("energietracker_logic", INTEGRATION / "logic.py")
 logic = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(logic)
@@ -148,6 +157,24 @@ class SensorMappingTest(unittest.TestCase):
         self.assertTrue(units <= self.mapping("UNITS"), units - self.mapping("UNITS"))
 
 
+class DeviceSourceTest(unittest.TestCase):
+    """sensor.py registers devices only through the helpers of logic.py (tested in test_logic.DeviceTest).
+
+    Using a device info like a dict (``**device_info``, ``__optional_keys__``, ``__required_keys__``) is deprecated
+    in Home Assistant 2026.12 and stops working in 2027.12.
+    """
+
+    def test_no_dict_style_use_of_device_infos(self):
+        for name in ("sensor.py", "logic.py", "__init__.py", "coordinator.py", "config_flow.py"):
+            text = source(name)
+            for old in ("__optional_keys__", "__required_keys__", "**installation_device", "**self._installation"):
+                self.assertNotIn(old, text, f"{name}: {old}")
+        sensor = source("sensor.py")
+        self.assertNotIn(".async_get_or_create(", sensor, "register the hub with logic.register_device")
+        self.assertIn("hub = register_device(dr.async_get(hass), entry.entry_id, installation_device(", sensor)
+        self.assertIn("via = hub_link(DeviceInfo, hub.id, (DOMAIN, instance))", sensor)
+
+
 class ReadmeTest(unittest.TestCase):
     README = (ROOT / "README.md").read_text(encoding="utf-8")
 
@@ -160,6 +187,65 @@ class ReadmeTest(unittest.TestCase):
         for old in ("Settings → Access → API keys", "Einstellungen → Zugriff → API-Schlüssel",
                     "Settings → Integrations → Notifications", "Einstellungen → Integrationen → Benachrichtigungen"):
             self.assertNotIn(old, self.README)
+
+    def halves(self) -> tuple[str, str]:
+        english, german = self.README.split("\n## Deutsch\n", 1)
+        return english, german
+
+    def test_one_button_to_the_marketplace(self):
+        """One button for both halves, with the address that opens in 2026.3 (HACS) and in 2026.11 (Marketplace).
+
+        ``hacs_repository`` leads to HACS up to Home Assistant 2026.10 and to the Marketplace from 2026.11 on;
+        2026.3 does not know ``marketplace_repository``.
+        """
+        self.assertEqual(1, self.README.count("my.home-assistant.io/badges/"))
+        links = re.findall(r"https://my\.home-assistant\.io/redirect/(\w+)/\?([^)\s]*)", self.README)
+        self.assertEqual([("hacs_repository", "owner=Bingerminger&repository=energietracker-integration&category=integration")],
+                         links)
+        english, german = self.halves()
+        self.assertIn("The button above opens", english)
+        self.assertIn("Der Knopf oben öffnet", german)
+        for half, words in ((english, ("Home Assistant 2026.3 to 2026.10", "the second")),
+                            (german, ("Home Assistant 2026.3 bis 2026.10", "der zweite"))):
+            self.assertIn(words[0], half)
+            self.assertNotIn(words[1], half)
+            self.assertIn("HACS", half)
+
+    def test_catalogue_text_leads_the_english_half(self):
+        """The core of the description in the Marketplace opens the README."""
+        english, _ = self.halves()
+        self.assertIn("**The billing companion for your Home Assistant energy data:** balance, forecast and deadlines "
+                      "from your self-hosted Energietracker as sensors. Energietracker also reads your bills in its "
+                      "inbox and answers your AI assistant via MCP. No cloud, no YAML.", " ".join(english.split()))
+
+    def test_stars_in_both_halves(self):
+        """One sentence on stars in each half, with links to both repositories, without an emoji."""
+        english, german = self.halves()
+        for half, heading, sentence in (
+            (english, "## Stars on GitHub",
+             "**A star on GitHub helps others find Energietracker:** for [this integration]"
+             "(https://github.com/Bingerminger/energietracker-integration), whose stars the Marketplace (formerly HACS) "
+             "shows, and for [Energietracker](https://github.com/Bingerminger/energietracker) itself."),
+            (german, "### Sterne auf GitHub",
+             "**Ein Stern auf GitHub hilft anderen, den Energietracker zu finden:** für [diese Integration]"
+             "(https://github.com/Bingerminger/energietracker-integration), deren Sterne der Marketplace (ehemals HACS) "
+             "zeigt, und für den [Energietracker](https://github.com/Bingerminger/energietracker) selbst."),
+        ):
+            self.assertEqual(1, half.count(f"\n{heading}\n"), heading)
+            section = half.split(f"\n{heading}\n", 1)[1].split("\n#", 1)[0]
+            self.assertIn(sentence, " ".join(section.split()), heading)
+            self.assertIsNone(re.search(r"[☀-➿\U0001f300-\U0001faff]", section), heading)
+        self.assertNotIn("<!-- S:", self.README)
+
+    def test_versions_start_with_the_version_of_the_manifest(self):
+        """The newest entry under "Versions" and "Versionen" is the version in manifest.json."""
+        version = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))["version"]
+        english, german = self.halves()
+        for half, heading in ((english, "## Versions"), (german, "### Versionen")):
+            section = half.split(f"\n{heading}\n", 1)[1].split("\n#", 1)[0]
+            entries = re.findall(r"^- \*\*(\d+\.\d+\.\d+):\*\*", section, re.M)
+            self.assertTrue(entries, heading)
+            self.assertEqual(version, entries[0], heading)
 
     def test_every_meter_sensor_in_both_halves(self):
         """The tables "Sensors" and "Sensoren" name every sensor of a meter or group, in the words of the translations."""
@@ -183,6 +269,24 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(sorted(list(manifest)[2:]), list(manifest)[2:])
         self.assertTrue(manifest["config_flow"])
         self.assertEqual([], manifest["requirements"], "no packages to install")
+
+    def test_categories(self):
+        """The place in the Marketplace, as hassfest and the HACS action check it.
+
+        hassfest: a list of one to three unique keys like ``energy`` or ``energy.ev_charging``, a parent next
+        to its own subcategory is an error. The HACS action warns without the key and fails on an unknown one.
+        """
+        categories = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))["categories"]
+        self.assertIsInstance(categories, list)
+        self.assertTrue(1 <= len(categories) <= 3, categories)
+        self.assertEqual(len(categories), len(set(categories)))
+        for category in categories:
+            self.assertRegex(category, r"^[a-z0-9_]+(\.[a-z0-9_]+)?$")
+            self.assertIn(category, KNOWN_CATEGORIES)
+            parent, _, sub = category.partition(".")
+            if sub:
+                self.assertNotIn(parent, categories, f"{parent} is implied by {category}")
+        self.assertEqual("energy.meters_monitoring", categories[0], "the primary category first")
 
     def test_hacs_json(self):
         hacs = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))

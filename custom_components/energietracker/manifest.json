@@ -1,6 +1,7 @@
 {
   "domain": "energietracker",
   "name": "Energietracker",
+  "categories": ["energy.meters_monitoring"],
   "codeowners": ["@Bingerminger"],
   "config_flow": true,
   "documentation": "https://github.com/Bingerminger/energietracker-integration",
@@ -8,5 +9,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/Bingerminger/energietracker-integration/issues",
   "requirements": [],
-  "version": "1.1.0"
+  "version": "1.2.0"
 }

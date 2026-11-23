@@ -357,3 +357,46 @@ def parse_date(value: Any) -> date | None:
         return date.fromisoformat(value[:10])
     except ValueError:
         return None
+
+
+# ── Devices, across the Home Assistant versions ────────────────────────────
+#
+# Home Assistant 2026.11 made DeviceInfo a dataclass, before it was a
+# TypedDict. Using a device info like a dict (unpacking it, ``in``, the key
+# sets of the TypedDict) is deprecated in 2026.12 and stops working in
+# 2027.12. Both helpers look for a feature, not for a version number, so the
+# same code runs from Home Assistant 2026.3 on. They take the class and the
+# registry as arguments and import nothing from Home Assistant.
+
+
+def device_info_has(info_class: Any, field: str) -> bool:
+    """Whether the device info of this Home Assistant knows a field.
+
+    ``__annotations__`` lists the fields of the dataclass (2026.11 and later)
+    and the keys of the TypedDict before it.
+    """
+    return field in getattr(info_class, "__annotations__", {})
+
+
+def hub_link(info_class: Any, hub_id: str, hub_identifier: tuple[str, str]) -> dict[str, Any]:
+    """How a meter names its hub, the device "Energietracker".
+
+    By the registry id (``via_device_id``, Home Assistant 2026.8 and later)
+    where the device info knows it, otherwise by the identifier pair
+    (``via_device``, deprecated and gone in 2027.8).
+    """
+    if device_info_has(info_class, "via_device_id"):
+        return {"via_device_id": hub_id}
+    return {"via_device": hub_identifier}
+
+
+def register_device(registry: Any, config_entry_id: str, device_info: Any) -> Any:
+    """Create or update a device in the registry and return it.
+
+    From 2026.11 the registry takes the device info as it is
+    (``async_get_or_create_from_info``); before that, its fields as keywords.
+    """
+    from_info = getattr(registry, "async_get_or_create_from_info", None)
+    if from_info is not None:
+        return from_info(config_entry_id=config_entry_id, device_info=device_info)
+    return registry.async_get_or_create(config_entry_id=config_entry_id, **device_info)

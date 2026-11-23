@@ -10,9 +10,11 @@ Home Assistant.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 import importlib.util
 from pathlib import Path
+from typing import TypedDict
 import unittest
 
 _PATH = Path(__file__).resolve().parents[1] / "custom_components" / "energietracker" / "logic.py"
@@ -331,6 +333,107 @@ class VersionTest(unittest.TestCase):
         self.assertIsNone(logic.app_too_old({}), "unreadable counts as new enough")
         self.assertIsNone(logic.app_too_old({"app_version": ""}))
         self.assertEqual("3.9.0", logic.min_app_version())
+
+
+# The device info of Home Assistant in three shapes (only the fields the integration uses).
+class DeviceInfo2026_3(TypedDict, total=False):
+    """2026.3: a TypedDict; a device names its hub only by the identifier pair."""
+
+    identifiers: set[tuple[str, str]]
+    name: str | None
+    via_device: tuple[str, str]
+
+
+class DeviceInfo2026_8(TypedDict, total=False):
+    """2026.8 to 2026.10: a TypedDict with ``via_device_id``."""
+
+    identifiers: set[tuple[str, str]]
+    name: str | None
+    via_device: tuple[str, str]
+    via_device_id: str
+
+
+@dataclass(slots=True, kw_only=True)
+class DeviceInfo2026_11:
+    """2026.11 and later: a dataclass, here without the dict layer (gone in 2027.12) and without ``via_device`` (2027.8).
+
+    ``**device_info``, ``__optional_keys__`` and ``__required_keys__`` fail on it.
+    """
+
+    identifiers: set[tuple[str, str]] | None = None
+    name: str | None = None
+    via_device_id: str | None = None
+
+
+class _Device:
+    id = "hub-id"
+
+
+class RegistryBefore2026_11:
+    """The device registry up to 2026.10: only ``async_get_or_create`` with the fields as keywords."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, object]] = []
+
+    def async_get_or_create(self, *, config_entry_id: str, **fields: object) -> _Device:
+        self.calls.append(("async_get_or_create", config_entry_id, fields))
+        return _Device()
+
+
+class Registry2026_11(RegistryBefore2026_11):
+    """From 2026.11 also ``async_get_or_create_from_info``, which takes the device info as it is."""
+
+    def async_get_or_create_from_info(self, *, config_entry_id: str, device_info: object) -> _Device:
+        self.calls.append(("async_get_or_create_from_info", config_entry_id, device_info))
+        return _Device()
+
+
+class DeviceTest(unittest.TestCase):
+    """Devices from Home Assistant 2026.3 on: the integration looks for features, not for a version."""
+
+    HUB = ("energietracker", "inst")
+
+    def test_field_check_on_every_shape(self):
+        self.assertFalse(logic.device_info_has(DeviceInfo2026_3, "via_device_id"))
+        self.assertTrue(logic.device_info_has(DeviceInfo2026_8, "via_device_id"))
+        self.assertTrue(logic.device_info_has(DeviceInfo2026_11, "via_device_id"))
+        for shape in (DeviceInfo2026_3, DeviceInfo2026_8, DeviceInfo2026_11):
+            self.assertTrue(logic.device_info_has(shape, "name"), shape.__name__)
+            self.assertFalse(logic.device_info_has(shape, "no_such_field"), shape.__name__)
+
+    def test_a_meter_names_its_hub(self):
+        """By the registry id where the device info knows it, otherwise by the identifier pair."""
+        self.assertEqual({"via_device": self.HUB}, logic.hub_link(DeviceInfo2026_3, "hub-id", self.HUB))
+        for shape in (DeviceInfo2026_8, DeviceInfo2026_11):
+            self.assertEqual({"via_device_id": "hub-id"}, logic.hub_link(shape, "hub-id", self.HUB), shape.__name__)
+
+    def test_the_device_info_of_a_meter_builds_on_every_shape(self):
+        """sensor.py builds the device of a meter as ``DeviceInfo(..., **hub_link(...))``."""
+        for shape in (DeviceInfo2026_3, DeviceInfo2026_8, DeviceInfo2026_11):
+            info = shape(identifiers={("energietracker", "inst_strom.m")}, name="Strom Hauptzähler",
+                         **logic.hub_link(shape, "hub-id", self.HUB))
+            self.assertIsNotNone(info, shape.__name__)
+
+    def test_register_up_to_2026_10(self):
+        """Without ``async_get_or_create_from_info``: the fields of the TypedDict as keywords, as before."""
+        for shape in (DeviceInfo2026_3, DeviceInfo2026_8):
+            registry = RegistryBefore2026_11()
+            info = shape(identifiers={self.HUB}, name="Energietracker")
+            hub = logic.register_device(registry, "entry-1", info)
+            self.assertEqual("hub-id", hub.id)
+            self.assertEqual([("async_get_or_create", "entry-1", {"identifiers": {self.HUB}, "name": "Energietracker"})],
+                             registry.calls, shape.__name__)
+
+    def test_register_from_2026_11(self):
+        """With ``async_get_or_create_from_info``: the device info as it is, never unpacked."""
+        registry = Registry2026_11()
+        info = DeviceInfo2026_11(identifiers={self.HUB}, name="Energietracker")
+        hub = logic.register_device(registry, "entry-1", info)
+        self.assertEqual("hub-id", hub.id)
+        self.assertEqual(1, len(registry.calls))
+        method, entry, passed = registry.calls[0]
+        self.assertEqual(("async_get_or_create_from_info", "entry-1"), (method, entry))
+        self.assertIs(info, passed)
 
 
 if __name__ == "__main__":
