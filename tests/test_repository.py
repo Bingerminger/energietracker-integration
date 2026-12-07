@@ -258,10 +258,13 @@ class DashboardTest(unittest.TestCase):
         self.assertTrue(entities)
         for entity in entities:
             self.assertRegex(entity, r"^sensor\.[A-Z][A-Z0-9_]*$", "a real entity id in a card instead of a placeholder")
-        head = self.text().split("\ntitle:", 1)[0]
-        for words in ("placeholder", "CAPITALS", "Entity ID", "Raw configuration editor", "Delete the sections"):
+        head = " ".join(line.lstrip("# ") for line in self.text().split("\ntitle:", 1)[0].splitlines())
+        # the words of the menus as Home Assistant 2026.12 shows them (seen in the farm)
+        for words in ("placeholder", "CAPITALS", "Devices & services", "Entity ID", "New dashboard from scratch",
+                      "Edit dashboard", "Open dashboard menu", "Raw configuration editor", "Delete the sections"):
             self.assertIn(words, head)
         self.assertIsNone(re.search(r"[äöüß]", head), "the instructions are in English")
+        self.assertIsNone(re.search(r"[☀-➿\U0001f300-\U0001faff]", head), "words instead of symbols")
 
     def test_placeholders_name_real_sensors(self):
         """Each placeholder ends in the English name of a sensor of the integration (en.json)."""

@@ -13,12 +13,12 @@
 # placeholder. Replace it with the entity id of your sensor:
 #
 #   Settings → Devices & services → Energietracker → the device of your meter
-#   → the sensor → ⚙ (settings) → "Entity ID"
+#   → the sensor → Settings → "Entity ID" (with a button to copy it)
 #
-# Home Assistant builds the entity id from the device and the name of the
-# sensor, in the language it had when you added the integration, for example
-# sensor.electricity_main_meter_balance or, in German, sensor.strom_hauptzahler_saldo.
-# Your own entity ids are what counts.
+# Home Assistant builds the entity id from the name of the device and of the
+# sensor, in the language Home Assistant had when you added the integration,
+# for example sensor.electricity_main_meter_balance or, in German,
+# sensor.strom_hauptzahler_saldo. Your own entity ids are what counts.
 #
 # The sensors of "To do" belong to the device "Energietracker":
 #   sensor.ENERGIETRACKER_TO_DO                To do (number, with the items)
@@ -33,8 +33,9 @@
 # 2. Delete the sections of utilities you do not track. For a second meter of
 #    the same utility, copy its section.
 # 3. Settings → Dashboards → Add dashboard → New dashboard from scratch.
-#    Open it, then ✏ (edit dashboard) → ⋮ → Raw configuration editor,
-#    replace everything with this file and save.
+#    Open it, then Edit dashboard (the pencil) → Open dashboard menu (the three
+#    dots) → Raw configuration editor, replace everything with this file and
+#    save.
 #
 # A card that names a placeholder shows "Entity not found" until you replace
 # it. The history graphs show the last 30 days the recorder keeps; they fill
