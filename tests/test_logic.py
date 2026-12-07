@@ -365,6 +365,70 @@ class DeviceInfo2026_11:
     via_device_id: str | None = None
 
 
+#: What the dict layer of the device info of 2026.12 reported (in Home Assistant: a warning in the log).
+REPORTS: list[str] = []
+
+
+class _DeprecatedKeys:
+    """Like ``_DeprecatedTypedDictKeys`` of Home Assistant 2026.12: reading the key set reports and works."""
+
+    def __init__(self, name: str, keys: frozenset[str]) -> None:
+        self._name = name
+        self._keys = keys
+
+    def __get__(self, instance: object, owner: type) -> frozenset[str]:
+        REPORTS.append(f"{owner.__name__}.{self._name}")
+        return self._keys
+
+
+class _MappingLayer2026_12:
+    """Like ``_DeviceInfoMapping`` of 2026.12: dict-style use still works, but reports (gone in 2027.12)."""
+
+    __slots__ = ()
+    __iter__ = None
+
+    def _fields(self) -> tuple[str, ...]:
+        return tuple(f for f in ("identifiers", "name", "via_device", "via_device_id") if getattr(self, f) is not None)
+
+    def __getitem__(self, key: str) -> object:
+        REPORTS.append(f"[{key!r}]")
+        return getattr(self, key)
+
+    def __contains__(self, key: object) -> bool:
+        REPORTS.append(f"{key!r} in")
+        return key in self._fields()
+
+    def keys(self) -> tuple[str, ...]:
+        REPORTS.append("keys()")
+        return self._fields()
+
+    def items(self) -> tuple[tuple[str, object], ...]:
+        REPORTS.append("items()")
+        return tuple((f, getattr(self, f)) for f in self._fields())
+
+    def get(self, key: str, default: object = None) -> object:
+        REPORTS.append(f"get({key!r})")
+        return getattr(self, key, default)
+
+
+@dataclass(slots=True, kw_only=True)
+class DeviceInfo2026_12(_MappingLayer2026_12):
+    """2026.12 (seen in the image 2026.12.0, ``helpers/device_registry.py``): a dataclass with the dict layer.
+
+    ``via_device`` is still a field (deprecated, gone in 2027.8); the dict layer and the key sets of the TypedDict
+    report every use as deprecated.
+    """
+
+    identifiers: set[tuple[str, str]] | None = None
+    name: str | None = None
+    via_device: tuple[str, str] | None = None
+    via_device_id: str | None = None
+
+
+DeviceInfo2026_12.__required_keys__ = _DeprecatedKeys("__required_keys__", frozenset())
+DeviceInfo2026_12.__optional_keys__ = _DeprecatedKeys("__optional_keys__", frozenset({"identifiers", "name", "via_device_id"}))
+
+
 class _Device:
     id = "hub-id"
 
@@ -434,6 +498,31 @@ class DeviceTest(unittest.TestCase):
         method, entry, passed = registry.calls[0]
         self.assertEqual(("async_get_or_create_from_info", "entry-1"), (method, entry))
         self.assertIs(info, passed)
+
+    def test_nothing_deprecated_on_2026_12(self):
+        """2026.12 still answers the dict layer, but logs a deprecation for the integration: the helpers never use it.
+
+        A check like ``getattr(DeviceInfo, "__optional_keys__", None)`` passes the shape of 2027.12 (the
+        attribute is gone) and still logs on 2026.12; this shape catches it.
+        """
+        REPORTS.clear()
+        self.assertTrue(logic.device_info_has(DeviceInfo2026_12, "via_device_id"))
+        self.assertTrue(logic.device_info_has(DeviceInfo2026_12, "name"))
+        self.assertFalse(logic.device_info_has(DeviceInfo2026_12, "no_such_field"))
+        link = logic.hub_link(DeviceInfo2026_12, "hub-id", self.HUB)
+        self.assertEqual({"via_device_id": "hub-id"}, link)
+        meter = DeviceInfo2026_12(identifiers={("energietracker", "inst_strom.m")}, name="Strom Hauptzähler", **link)
+        self.assertEqual("hub-id", meter.via_device_id)
+        self.assertIsNone(meter.via_device)
+        registry = Registry2026_11()
+        info = DeviceInfo2026_12(identifiers={self.HUB}, name="Energietracker")
+        self.assertEqual("hub-id", logic.register_device(registry, "entry-1", info).id)
+        self.assertEqual([("async_get_or_create_from_info", "entry-1", info)], registry.calls)
+        self.assertEqual([], REPORTS, "deprecated dict-style use of the device info")
+        # the shape itself reports, so the empty list above means something
+        _ = DeviceInfo2026_12.__optional_keys__
+        dict(**info)
+        self.assertEqual(["DeviceInfo2026_12.__optional_keys__", "keys()", "['identifiers']", "['name']"], REPORTS)
 
 
 if __name__ == "__main__":
