@@ -14,11 +14,16 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import string
 import struct
+import subprocess
+import tempfile
 import unittest
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 INTEGRATION = ROOT / "custom_components" / "energietracker"
@@ -322,6 +327,83 @@ class ManifestTest(unittest.TestCase):
         self.assertNotIn("country", hacs, "works with every country profile")
         self.assertGreaterEqual(tuple(int(n) for n in hacs["homeassistant"].split(".")), (2026, 3, 0),
                                 "brand images from the integration folder need 2026.3")
+        self.assertLessEqual(set(hacs), {"name", "content_in_root", "country", "filename", "hacs", "hide_default_branch",
+                                         "homeassistant", "persistent_directory", "render_readme", "zip_release"},
+                             "keys of the schema of the HACS action")
+
+
+def run_steps(workflow: str) -> dict[str, str]:
+    """The ``run`` block of every named step of a workflow (two-space YAML as written here), by step name."""
+    steps: dict[str, str] = {}
+    for match in re.finditer(r"^      - name: (.+)\n((?:        .*\n|\n)*)", workflow, re.M):
+        block = re.search(r"^        run: \|\n((?:          .*\n|\n)*)", match.group(2), re.M)
+        if block:
+            steps[match.group(1).strip()] = "\n".join(line[10:] for line in block.group(1).splitlines())
+    return steps
+
+
+class ReleaseZipTest(unittest.TestCase):
+    """HACS and the Marketplace install a release from its ZIP asset, which also counts the downloads.
+
+    hacs.json names the asset (``zip_release``, ``filename``); .github/workflows/release.yml builds it from
+    custom_components/energietracker when a release is published and attaches it. The ZIP holds the files of the
+    folder at its root, without ``__pycache__``: the Marketplace unpacks it into custom_components/energietracker
+    (``download_zip_files`` in components/marketplace, Home Assistant 2026.12; hacs.xyz/docs/publish/start).
+    """
+
+    HACS = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))
+    WORKFLOW_PATH = ROOT / ".github" / "workflows" / "release.yml"
+
+    def workflow(self) -> str:
+        self.assertTrue(self.WORKFLOW_PATH.is_file(), "release.yml missing")
+        return self.WORKFLOW_PATH.read_text(encoding="utf-8")
+
+    def test_hacs_json_names_the_asset(self):
+        self.assertIs(True, self.HACS.get("zip_release"))
+        self.assertEqual("energietracker.zip", self.HACS.get("filename"))
+        self.assertNotIn("content_in_root", self.HACS, "the ZIP is unpacked into custom_components/energietracker")
+
+    def test_workflow_builds_and_attaches_that_asset(self):
+        text = self.workflow()
+        self.assertRegex(text, r"(?m)^on:\n  release:\n    types: \[published\]\n")
+        self.assertRegex(text, r"(?m)^permissions: \{\}$", "no rights by default")
+        self.assertEqual(1, text.count("contents: write"), "write access only for the job that attaches the ZIP")
+        for uses in re.findall(r"uses: (\S+)", text):
+            self.assertRegex(uses, r"@[0-9a-f]{40}$", f"pin {uses} to a commit, as validate.yml does")
+        steps = run_steps(text)
+        build, attach = steps.get("Build energietracker.zip", ""), steps.get("Attach to the release", "")
+        self.assertIn(self.HACS["filename"], build)
+        self.assertIn(self.HACS["filename"], attach)
+        self.assertIn("gh release upload", attach)
+        for name, script in steps.items():
+            self.assertNotIn("${{", script, f"{name}: values from the event go through env, never into the script")
+
+    def test_build_step_makes_the_zip_hacs_expects(self):
+        """Runs the build step of the workflow on a copy of the folder with a stray __pycache__."""
+        if not (shutil.which("zip") and shutil.which("unzip") and shutil.which("bash")):
+            self.skipTest("zip, unzip or bash missing")
+        script = run_steps(self.workflow()).get("Build energietracker.zip")
+        self.assertTrue(script, "build step missing")
+        version = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))["version"]
+        expected = sorted(str(p.relative_to(INTEGRATION)) for p in INTEGRATION.rglob("*")
+                          if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc")
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            shutil.copytree(INTEGRATION, work / "custom_components" / "energietracker",
+                            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            (work / "custom_components" / "energietracker" / "__pycache__").mkdir()
+            (work / "custom_components" / "energietracker" / "__pycache__" / "logic.cpython-314.pyc").write_bytes(b"x")
+            env = {"PATH": os.environ.get("PATH", ""), "TAG": f"v{version}"}
+            subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], cwd=work, env=env, check=True,
+                           capture_output=True)
+            with zipfile.ZipFile(work / self.HACS["filename"]) as archive:
+                names = sorted(n for n in archive.namelist() if not n.endswith("/"))
+            self.assertEqual(expected, names)
+            self.assertIn("manifest.json", names, "manifest.json at the root of the ZIP")
+            # a tag that does not match manifest.json stops the build
+            wrong = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], cwd=work,
+                                   env={**env, "TAG": "v0.0.1"}, capture_output=True)
+            self.assertNotEqual(0, wrong.returncode)
 
 
 def png_header(path: Path) -> tuple[int, int, int]:
