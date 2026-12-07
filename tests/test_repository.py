@@ -175,6 +175,15 @@ class DeviceSourceTest(unittest.TestCase):
         self.assertIn("via = hub_link(DeviceInfo, hub.id, (DOMAIN, instance))", sensor)
 
 
+class IconSourceTest(unittest.TestCase):
+    """sensor.py takes the symbol of a meter sensor from logic.meter_icon (tested in test_logic.IconTest)."""
+
+    def test_meter_sensor_uses_the_logic(self):
+        sensor = source("sensor.py")
+        self.assertIn("meter_icon(meter, key)", sensor)
+        self.assertNotIn("ICONS = {", sensor, "the symbols live in logic.py")
+
+
 class ReadmeTest(unittest.TestCase):
     README = (ROOT / "README.md").read_text(encoding="utf-8")
 

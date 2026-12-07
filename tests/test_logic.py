@@ -335,6 +335,48 @@ class VersionTest(unittest.TestCase):
         self.assertEqual("3.9.0", logic.min_app_version())
 
 
+#: The nine utilities of Energietracker 3.14.0 (keys in src/Config/Utilities.php, ``utility`` in /api/summary).
+APP_UTILITIES = ("gas", "strom", "wasser", "fernwaerme", "heizoel", "pellets", "pv_einspeisung", "pv_erzeugung", "waerme")
+
+
+class IconTest(unittest.TestCase):
+    """A symbol per utility for consumption and forecast; without it Home Assistant shows a lightning bolt for every kWh."""
+
+    def test_every_utility_has_its_own_symbol(self):
+        icons = {}
+        for utility in APP_UTILITIES:
+            for key in ("year_to_date", "forecast_12m"):
+                icon = logic.meter_icon({"utility": utility}, key)
+                self.assertRegex(icon or "", r"^mdi:[a-z0-9]+(-[a-z0-9]+)*$", f"{utility} {key}")
+                icons.setdefault(utility, set()).add(icon)
+        self.assertTrue(all(len(v) == 1 for v in icons.values()), icons)
+        symbols = [next(iter(v)) for v in icons.values()]
+        self.assertEqual(len(symbols), len(set(symbols)), "two utilities with the same symbol")
+        self.assertEqual("mdi:lightning-bolt", logic.meter_icon({"utility": "strom"}, "year_to_date"))
+        for utility in ("gas", "heizoel", "pellets", "fernwaerme"):
+            self.assertNotEqual("mdi:lightning-bolt", logic.meter_icon({"utility": utility}, "year_to_date"), utility)
+
+    def test_symbol_from_the_utility_not_from_the_name(self):
+        meter = {"utility": "strom", "utility_label": "Gas", "name": "Gas"}
+        self.assertEqual(logic.meter_icon({"utility": "strom"}, "year_to_date"), logic.meter_icon(meter, "year_to_date"))
+        self.assertIsNone(logic.meter_icon({"utility": "wasserstoff", "utility_label": "Gas"}, "year_to_date"),
+                          "an unknown utility keeps the symbol of its device class")
+        self.assertIsNone(logic.meter_icon({}, "forecast_12m"))
+
+    def test_other_sensors_keep_their_symbols(self):
+        """Money, days and stock keep the symbol of their device class; the fill level has the gauge."""
+        for key in ("balance", "days_since_reading", "forecast_12m_cost", "tank_stock") + logic.PAYOUT_SENSORS:
+            self.assertIsNone(logic.meter_icon({"utility": "gas"}, key), key)
+        self.assertEqual("mdi:gauge", logic.meter_icon({"utility": "heizoel"}, "tank_level"))
+
+    def test_group_gets_the_symbol_of_its_utility(self):
+        summary = {"meters": [{"key": "strom.m_ht", "utility": "strom", "utility_label": "Strom", "name": "HT",
+                               "group_contract": {"group_id": "g1", "name": "HT/NT", "contract": {"balance": 1.0}},
+                               "group_forecast_12m": {"value": 10.0, "cost": 3.0}}]}
+        group = logic.group_meters(summary)[0]
+        self.assertEqual(logic.meter_icon({"utility": "strom"}, "forecast_12m"), logic.meter_icon(group, "forecast_12m"))
+
+
 # The device info of Home Assistant in three shapes (only the fields the integration uses).
 class DeviceInfo2026_3(TypedDict, total=False):
     """2026.3: a TypedDict; a device names its hub only by the identifier pair."""

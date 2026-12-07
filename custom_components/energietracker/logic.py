@@ -58,6 +58,27 @@ TANK_ATTRIBUTES = ("capacity", "estimated_from")
 #: Units of a tank that get a device class; any other unit stays as it is.
 TANK_UNIT_CLASSES = {"L": "volume_storage", "kg": "weight"}
 
+#: Symbol of each utility, by its key in Energietracker (``utility`` in /api/summary), for consumption and
+#: forecast. Without it Home Assistant shows the symbol of the device class: a lightning bolt for every kWh, also
+#: for gas, heating oil, pellets and district heating. An unknown utility keeps that symbol.
+UTILITY_ICONS = {
+    "gas": "mdi:fire",
+    "strom": "mdi:lightning-bolt",
+    "wasser": "mdi:water",
+    "fernwaerme": "mdi:home-thermometer",
+    "heizoel": "mdi:barrel",
+    "pellets": "mdi:grain",
+    "pv_einspeisung": "mdi:transmission-tower-export",
+    "pv_erzeugung": "mdi:solar-power",
+    "waerme": "mdi:radiator",
+}
+
+#: Sensors that show the symbol of their utility.
+UTILITY_ICON_SENSORS = ("year_to_date", "forecast_12m")
+
+#: Sensors without a device class get a symbol of their own.
+SENSOR_ICONS = {"tank_level": "mdi:gauge"}
+
 #: Fields of a "To do" item that go into state attributes.
 ITEM_FIELDS = ("title", "date", "kind", "severity")
 
@@ -264,6 +285,19 @@ def meter_kind(meter: dict[str, Any], key: str) -> tuple[str | None, str | None]
     if unit == "m³":
         return ("water" if meter.get("utility") == "wasser" else None), "m³"
     return None, unit
+
+
+def meter_icon(meter: dict[str, Any], key: str) -> str | None:
+    """Symbol of a meter sensor, ``None`` for the symbol of its device class.
+
+    Consumption and forecast show the symbol of the utility (``utility``, never the name of the meter); money,
+    days and stock keep the symbol of their device class.
+    """
+    if key in SENSOR_ICONS:
+        return SENSOR_ICONS[key]
+    if key in UTILITY_ICON_SENSORS:
+        return UTILITY_ICONS.get(str(meter.get("utility") or ""))
+    return None
 
 
 def device_name(meter: dict[str, Any]) -> str:

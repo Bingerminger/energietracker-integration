@@ -21,6 +21,7 @@ from .logic import (
     device_name,
     hub_link,
     item_fields,
+    meter_icon,
     meter_kind,
     meter_sensor_keys,
     meter_value,
@@ -50,9 +51,6 @@ UNITS = {
     "kg": UnitOfMass.KILOGRAMS,
     "%": PERCENTAGE,
 }
-
-#: Sensors without a device class get an icon of their own.
-ICONS = {"tank_level": "mdi:gauge"}
 
 #: Whole litres, kilograms and per cent; amounts in cents; the rest with one decimal.
 DISPLAY_PRECISION = {"tank_stock": 0, "tank_level": 0}
@@ -244,8 +242,9 @@ class MeterSensor(EnergietrackerEntity, SensorEntity):
             self._attr_suggested_display_precision = DISPLAY_PRECISION[key]
         elif key != "days_since_reading":
             self._attr_suggested_display_precision = 1
-        if key in ICONS:
-            self._attr_icon = ICONS[key]
+        # Symbol of the utility for consumption and forecast (otherwise a lightning bolt for every kWh)
+        if icon := meter_icon(meter, key):
+            self._attr_icon = icon
         self._attr_native_unit_of_measurement = UNITS.get(unit or "", unit)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{instance}_{self._meter_key}")},
