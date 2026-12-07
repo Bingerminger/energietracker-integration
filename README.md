@@ -11,24 +11,29 @@ forecast and deadlines from your self-hosted Energietracker as sensors.
 Energietracker also reads your bills in its inbox and answers your AI
 assistant via MCP. No cloud, no YAML.
 
-The sensors: to do, next appointment, balance per meter with the expected and the measured balance,
-consumption this year, 12-month forecast and days since the last reading;
-stock and fill level of oil and pellet tanks, the forecast of a group contract
-and the payouts of the feed-in.
-Needs Energietracker 3.9.0 or later and Home Assistant 2026.3 or later.
+<!-- PLACEHOLDER-EB (remove before release): dashboard screenshot from Paket B goes here,
+     file docs/images/dashboard.png, absolute URL
+     https://raw.githubusercontent.com/Bingerminger/energietracker-integration/main/docs/images/dashboard.png -->
+
+- **Will I get money back?** **Balance** per contract, up to today, with the
+  expected balance at settlement and the measured balance as attributes.
+- **What will the next year bring?** **Consumption this year** and
+  **Forecast 12 months**; a peak/off-peak group also gets its forecast costs.
+- **What is due?** **To do** with the number of due items, the **next item**
+  and the **next appointment**, each with its date.
+- **When do I read the meter again?** **Days since reading** per meter.
+- **Oil, pellets and solar:** **stock** and **fill level** of the tank, the
+  **payouts** of the feed-in.
+
+**One device per meter, without a line of YAML.** Needs Energietracker 3.9.0
+or later and Home Assistant 2026.3 or later.
 
 [Energietracker](https://github.com/Bingerminger/energietracker) is the
 self-hosted energy cockpit for your home; this custom integration reads it.
-
-## Requirements
-
-- Energietracker **3.9.0** or later. The attributes for the expected and the
-  measured balance, “due soon” and the next appointment need **3.10.0**; with
-  3.9 they stay empty. Stock and fill level of a tank, the forecast of a group
-  contract and the payouts of the feed-in need **3.13.0**: the sensors appear
-  once Energietracker has the update and the integration is reloaded
-  (**Settings → Devices & services → Energietracker → ⋮ → Reload**).
-- Home Assistant **2026.3** or later.
+**Try it first** in the [demo](https://bingerminger.github.io/energietracker/demo/),
+which runs entirely in your browser with invented sample households, then
+install it as an [app in Home Assistant OS](https://github.com/Bingerminger/energietracker-ha)
+or with Docker.
 
 ## Installation
 
@@ -47,6 +52,36 @@ same way (HACS → search for **Energietracker** → **Download**).
 [latest release](https://github.com/Bingerminger/energietracker-integration/releases/latest)
 into the folder `custom_components` of your Home Assistant configuration and
 restart Home Assistant.
+
+## Dashboard in one minute
+
+<!-- PLACEHOLDER-EB (remove before release): check the steps against the header of
+     examples/dashboard.yaml from Paket B; add the dark screenshot if wanted. -->
+
+**A ready-made dashboard:** [`examples/dashboard.yaml`](examples/dashboard.yaml)
+shows To do and the next item at the top and one section per kind of energy
+with balance, consumption this year, forecast and days since reading. It uses
+only cards built into Home Assistant.
+
+1. **Settings → Dashboards → Add dashboard → New dashboard from scratch**,
+   open it, then **⋮ → Edit dashboard → ⋮ → Raw configuration editor**.
+2. Paste the content of `examples/dashboard.yaml`.
+3. Replace the marked placeholder entity ids with yours (**Settings → Devices &
+   services → Entities**, search for “Energietracker”) and save.
+
+## Stars on GitHub
+
+**A star on GitHub helps others find Energietracker:** for [this integration](https://github.com/Bingerminger/energietracker-integration), whose stars the Marketplace (formerly HACS) shows, and for [Energietracker](https://github.com/Bingerminger/energietracker) itself.
+
+## Requirements
+
+- Energietracker **3.9.0** or later. The attributes for the expected and the
+  measured balance, “due soon” and the next appointment need **3.10.0**; with
+  3.9 they stay empty. Stock and fill level of a tank, the forecast of a group
+  contract and the payouts of the feed-in need **3.13.0**: the sensors appear
+  once Energietracker has the update and the integration is reloaded
+  (**Settings → Devices & services → Energietracker → ⋮ → Reload**).
+- Home Assistant **2026.3** or later.
 
 ## Setup
 
@@ -173,10 +208,6 @@ ideas for Energietracker itself to the
 [Discussions](https://github.com/Bingerminger/energietracker/discussions) of the
 main project.
 
-## Stars on GitHub
-
-**A star on GitHub helps others find Energietracker:** for [this integration](https://github.com/Bingerminger/energietracker-integration), whose stars the Marketplace (formerly HACS) shows, and for [Energietracker](https://github.com/Bingerminger/energietracker) itself.
-
 ## Privacy
 
 The integration only talks to the address you enter. Nothing leaves your home
@@ -219,26 +250,26 @@ Saldo, Prognose und Fristen aus deinem selbst gehosteten Energietracker als
 Sensoren. Der Energietracker liest außerdem deine Rechnungen im Posteingang
 und antwortet deinem KI-Assistenten über MCP. Keine Cloud, kein YAML.
 
-Die Sensoren: Zu tun, nächster Termin, Saldo je Zähler mit erwartetem und gemessenem Saldo, Verbrauch seit
-Jahresbeginn, Prognose 12 Monate und Tage seit der letzten Ablesung; Bestand
-und Füllstand von Öl- und Pellettanks, die Prognose eines Gruppenvertrags und
-die Auszahlungen der Einspeisung. Braucht den Energietracker 3.9.0 oder neuer
-und Home Assistant 2026.3 oder neuer.
+- **Bekomme ich Geld zurück?** **Saldo** je Vertrag, bis heute, mit dem
+  erwarteten Saldo bei Abrechnung und dem gemessenen Saldo als Attributen.
+- **Was bringt das nächste Jahr?** **Verbrauch seit Jahresbeginn** und
+  **Prognose 12 Monate**; eine Gruppe mit HT und NT bekommt dazu ihre
+  Prognose der Kosten.
+- **Was ist fällig?** **Zu tun** mit der Zahl der fälligen Punkte, dem
+  **nächsten Punkt** und dem **nächsten Termin**, je mit Datum.
+- **Wann lese ich wieder ab?** **Tage seit Ablesung** je Zähler.
+- **Öl, Pellets und Sonne:** **Bestand** und **Füllstand** des Tanks, die
+  **Auszahlungen** der Einspeisung.
+
+**Ein Gerät je Zähler, ohne eine Zeile YAML.** Braucht den Energietracker
+3.9.0 oder neuer und Home Assistant 2026.3 oder neuer.
 
 Der [Energietracker](https://github.com/Bingerminger/energietracker) ist das
 selbst gehostete Energie-Cockpit für dein Zuhause; diese Integration liest ihn
-aus.
-
-### Voraussetzungen
-
-- Energietracker **3.9.0** oder neuer. Die Attribute für den erwarteten und
-  den gemessenen Saldo, „bald fällig“ und den nächsten Termin brauchen
-  **3.10.0**; mit 3.9 bleiben sie leer. Bestand und Füllstand eines Tanks, die
-  Prognose eines Gruppenvertrags und die Auszahlungen der Einspeisung brauchen
-  **3.13.0**: Die Sensoren erscheinen, sobald der Energietracker das Update hat
-  und die Integration neu geladen ist (**Einstellungen → Geräte & Dienste →
-  Energietracker → ⋮ → Neu laden**).
-- Home Assistant **2026.3** oder neuer.
+aus. **Erst ansehen** in der [Demo](https://bingerminger.github.io/energietracker/demo/),
+die ganz im Browser läuft, mit erfundenen Beispielhaushalten; dann als
+[App in Home Assistant OS](https://github.com/Bingerminger/energietracker-ha)
+oder mit Docker installieren.
 
 ### Installation
 
@@ -257,6 +288,39 @@ die Suche (HACS → nach **Energietracker** suchen → **Herunterladen**).
 [neuesten Release](https://github.com/Bingerminger/energietracker-integration/releases/latest)
 in den Ordner `custom_components` deiner Home-Assistant-Konfiguration kopieren
 und Home Assistant neu starten.
+
+### Dashboard in einer Minute
+
+<!-- PLACEHOLDER-EB (remove before release): same steps as in the English half, check against
+     the header of examples/dashboard.yaml from Paket B. -->
+
+**Ein fertiges Dashboard:** [`examples/dashboard.yaml`](examples/dashboard.yaml)
+zeigt oben Zu tun und den nächsten Punkt, darunter je Verbrauchsart einen
+Abschnitt mit Saldo, Verbrauch seit Jahresbeginn, Prognose und Tagen seit
+Ablesung. Es nutzt nur Karten, die Home Assistant mitbringt.
+
+1. **Einstellungen → Dashboards → Dashboard hinzufügen → Neues Dashboard von
+   Grund auf**, öffnen, dann **⋮ → Dashboard bearbeiten → ⋮ →
+   Rohkonfigurationseditor**.
+2. Den Inhalt von `examples/dashboard.yaml` einfügen.
+3. Die markierten Platzhalter der Entitäts-IDs durch deine ersetzen
+   (**Einstellungen → Geräte & Dienste → Entitäten**, nach „Energietracker“
+   suchen) und speichern.
+
+### Sterne auf GitHub
+
+**Ein Stern auf GitHub hilft anderen, den Energietracker zu finden:** für [diese Integration](https://github.com/Bingerminger/energietracker-integration), deren Sterne der Marketplace (ehemals HACS) zeigt, und für den [Energietracker](https://github.com/Bingerminger/energietracker) selbst.
+
+### Voraussetzungen
+
+- Energietracker **3.9.0** oder neuer. Die Attribute für den erwarteten und
+  den gemessenen Saldo, „bald fällig“ und den nächsten Termin brauchen
+  **3.10.0**; mit 3.9 bleiben sie leer. Bestand und Füllstand eines Tanks, die
+  Prognose eines Gruppenvertrags und die Auszahlungen der Einspeisung brauchen
+  **3.13.0**: Die Sensoren erscheinen, sobald der Energietracker das Update hat
+  und die Integration neu geladen ist (**Einstellungen → Geräte & Dienste →
+  Energietracker → ⋮ → Neu laden**).
+- Home Assistant **2026.3** oder neuer.
 
 ### Einrichtung
 
@@ -382,10 +446,6 @@ neu starten.
 Ideen für den Energietracker selbst in die
 [Discussions](https://github.com/Bingerminger/energietracker/discussions) des
 Hauptprojekts.
-
-### Sterne auf GitHub
-
-**Ein Stern auf GitHub hilft anderen, den Energietracker zu finden:** für [diese Integration](https://github.com/Bingerminger/energietracker-integration), deren Sterne der Marketplace (ehemals HACS) zeigt, und für den [Energietracker](https://github.com/Bingerminger/energietracker) selbst.
 
 ### Datenschutz
 
