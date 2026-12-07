@@ -175,6 +175,25 @@ class DeviceSourceTest(unittest.TestCase):
         self.assertIn("via = hub_link(DeviceInfo, hub.id, (DOMAIN, instance))", sensor)
 
 
+class ExistingInstallationTest(unittest.TestCase):
+    """Installations of 1.1.0 keep their entity ids when the device name changes (1.2.0: no utility twice).
+
+    Home Assistant keeps the entity id it once gave in its entity registry and finds the entity again by its unique
+    id; the device by its identifiers. Neither may depend on the name, and the integration never sets an entity id.
+    The farm checks the same with an installation of 1.1.0 updated to this version.
+    """
+
+    def test_unique_id_and_identifiers_without_the_name(self):
+        sensor = source("sensor.py")
+        self.assertIn('self._attr_unique_id = f"{instance}_{self._meter_key}_{key}"', sensor)
+        self.assertIn('identifiers={(DOMAIN, f"{instance}_{self._meter_key}")}', sensor)
+        self.assertIn('self._meter_key = str(meter["key"])', sensor)
+        for name in ("sensor.py", "__init__.py", "coordinator.py"):
+            self.assertNotIn("entity_id", source(name), name)
+        for key in ("todo_count", "todo_next", "todo_next_date", "todo_upcoming", "todo_upcoming_date"):
+            self.assertIn(f'self._attr_unique_id = f"{{instance}}_{key}"', sensor, key)
+
+
 class IconSourceTest(unittest.TestCase):
     """sensor.py takes the symbol of a meter sensor from logic.meter_icon (tested in test_logic.IconTest)."""
 

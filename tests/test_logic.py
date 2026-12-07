@@ -128,6 +128,28 @@ class MeterTest(unittest.TestCase):
         self.assertEqual("Strom Hauptzähler", logic.device_name(STROM))
         self.assertEqual("wasser Garten", logic.device_name(WASSER), "before 3.9.0 without utility_label")
 
+    def test_device_name_without_the_utility_twice(self):
+        """The name of the utility goes in front only when the name of the meter does not contain it yet.
+
+        Case does not count, a hyphen counts as a space, so "Fernwärme-Hauptzähler" stays as it is.
+        """
+        for label, name, want in [
+            ("Gas", "Hauptzähler Gas", "Hauptzähler Gas"),
+            ("Fernwärme", "Fernwärme-Hauptzähler", "Fernwärme-Hauptzähler"),
+            ("Strom", "STROM Keller", "STROM Keller"),
+            ("Strom", "Stromzähler", "Stromzähler"),
+            ("PV-Einspeisung", "PV Einspeisung Dach", "PV Einspeisung Dach"),
+            ("PV-Einspeisung", "pv-einspeisung", "pv-einspeisung"),
+            ("Fernwärme", "Fernwärme Keller", "Fernwärme Keller"),   # ä typed as a + combining diaeresis
+            ("Strom", "Hauptzähler", "Strom Hauptzähler"),
+            ("Heizöl", "Tank", "Heizöl Tank"),
+            ("Strom", "HT/NT", "Strom HT/NT"),
+            ("Gas", "", "Gas"),
+        ]:
+            self.assertEqual(want, logic.device_name({"utility_label": label, "name": name}), (label, name))
+        self.assertEqual("Gaszähler", logic.device_name({"utility": "gas", "name": "Gaszähler"}), "key before 3.9.0")
+        self.assertEqual("Strom m_strom_main", logic.device_name({"utility_label": "Strom", "meter_id": "m_strom_main"}))
+
     def test_group_contract_once_per_group(self):
         gc = {"group_id": "g_wp", "name": "Wärmepumpe", "contract": {"balance": -23.6, "projected_end_balance": -10.0}}
         ht = {"key": "strom.m_ht", "utility": "strom", "utility_label": "Strom", "name": "WP HT", "contract": None,
