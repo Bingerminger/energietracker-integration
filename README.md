@@ -11,9 +11,7 @@ forecast and deadlines from your self-hosted Energietracker as sensors.
 Energietracker also reads your bills in its inbox and answers your AI
 assistant via MCP. No cloud, no YAML.
 
-<!-- PLACEHOLDER-EB (remove before release): dashboard screenshot from Paket B goes here,
-     file docs/images/dashboard.png, absolute URL
-     https://raw.githubusercontent.com/Bingerminger/energietracker-integration/main/docs/images/dashboard.png -->
+![The ready-made dashboard in Home Assistant: To do, the next appointment and one section per kind of energy with balance, consumption, forecast and days since reading. Sample household, all figures invented.](https://raw.githubusercontent.com/Bingerminger/energietracker-integration/main/docs/images/dashboard.png)
 
 - **Will I get money back?** **Balance** per contract, up to today, with the
   expected balance at settlement and the measured balance as attributes.
@@ -48,29 +46,31 @@ it directly: in the Marketplace, and in HACS up to Home Assistant 2026.10.
 **Home Assistant 2026.3 to 2026.10:** use HACS instead and search the
 same way (HACS → search for **Energietracker** → **Download**).
 
-**By hand:** copy the folder `custom_components/energietracker` of the
-[latest release](https://github.com/Bingerminger/energietracker-integration/releases/latest)
-into the folder `custom_components` of your Home Assistant configuration and
-restart Home Assistant.
+**By hand:** download `energietracker.zip` from the
+[latest release](https://github.com/Bingerminger/energietracker-integration/releases/latest),
+unpack it into the folder `custom_components/energietracker` of your Home
+Assistant configuration and restart Home Assistant.
 
 ## Dashboard in one minute
 
-<!-- PLACEHOLDER-EB (remove before release): this whole section is written from the brief of
-     Paket B, not from the file. Check against examples/dashboard.yaml (content, "only built-in
-     cards", sections per kind of energy, whether the file is pasted whole, the steps in its
-     header) and cut what the file does not do. -->
-
 **A ready-made dashboard:** [`examples/dashboard.yaml`](examples/dashboard.yaml)
-shows To do and the next item at the top and one section per kind of energy
-with balance, consumption this year, forecast and days since reading. It uses
-only cards built into Home Assistant.
+shows **To do** and the **next appointment** at the top, below **one section
+per kind of energy** with balance, consumption this year, forecast and days
+since reading, for heating oil and pellets the fill level and the stock. Only
+cards built into Home Assistant (tile, gauge, history graph, Markdown), nothing
+to install.
 
-1. **Settings → Dashboards → Add dashboard → New dashboard from scratch**,
-   open the new dashboard, choose **Edit dashboard** and then **Raw
-   configuration editor** in its menu.
-2. Paste the content of `examples/dashboard.yaml`.
-3. Replace the marked placeholder entity ids with yours (**Settings → Devices &
-   services → Entities**, search for “Energietracker”) and save.
+1. **Replace the placeholders:** every entity id in capitals, such as
+   `sensor.ELECTRICITY_BALANCE`, stands for one of your sensors. You find yours
+   under **Settings → Devices & services → Energietracker →** the device of
+   your meter **→** the sensor **→ Settings → Entity ID**.
+2. **Delete the sections** of kinds of energy you do not track; for a second
+   meter of the same kind, copy its section.
+3. **Settings → Dashboards → Add dashboard → New dashboard from scratch.**
+   Open it, then **Edit dashboard → Open dashboard menu → Raw configuration
+   editor**, replace everything with the file and save.
+
+The history graphs fill up from the day you add the integration.
 
 ## Stars on GitHub
 
@@ -111,7 +111,9 @@ Device **Energietracker** (one per installation):
 | Next appointment on | its date | |
 
 One device per meter, named after the kind of energy and the meter
-(“Electricity main meter”):
+(“Electricity main meter”). If a word of the meter’s name already starts with
+the kind of energy, the device takes the meter’s name alone (“Gas meter”, not
+“Gas Gas meter”). Consumption and forecast show the icon of the kind of energy:
 
 | Sensor | Meters | Value |
 |---|---|---|
@@ -179,6 +181,9 @@ In a template: `{{ state_attr('sensor.electricity_main_meter_balance', 'projecte
   Energietracker’s tank book: after the last delivery “filled up” or tank
   reading, the stock is estimated from the consumption so far and the heating
   degree days.
+- Home Assistant 2026.3 shows a negative balance in tiles without its minus
+  sign. The state of the sensor keeps the sign (negative = refund), and Home
+  Assistant 2026.12 shows it.
 
 ## When something is wrong
 
@@ -224,10 +229,16 @@ the stable interfaces `GET /api/summary` and `GET /api/todo` of Energietracker,
 which only grow: a new Energietracker release needs no new integration
 release.
 
-- **1.2.0:** a category in the Marketplace (**Energy → Meters & monitoring**);
-  the devices are registered the way Home Assistant 2026.11 introduced, before
-  the old way is deprecated in 2026.12; one button in this README for the
-  Marketplace and HACS. Sensors, entity ids and values stay the same.
+- **1.2.0:** consumption and forecast show the icon of the kind of energy
+  instead of a lightning bolt everywhere; a device whose meter name already
+  contains the kind of energy no longer names it twice (“Gas meter”, not “Gas
+  Gas meter”), so such devices get a new name with the update; a ready-made
+  dashboard in `examples/dashboard.yaml`; every release carries the
+  integration as `energietracker.zip`; a category in the Marketplace
+  (**Energy → Meters & monitoring**); the devices are registered the way Home
+  Assistant 2026.11 introduced, before the old way is deprecated in 2026.12;
+  one button in this README for the Marketplace and HACS. Sensors and values
+  stay the same, and existing installations keep their entity ids.
 - Earlier versions: [releases](https://github.com/Bingerminger/energietracker-integration/releases).
 
 ## Development
@@ -287,28 +298,33 @@ sie direkt: im Marketplace, bis Home Assistant 2026.10 in HACS.
 **Home Assistant 2026.3 bis 2026.10:** Dort heißt der Weg HACS, ebenfalls über
 die Suche (HACS → nach **Energietracker** suchen → **Herunterladen**).
 
-**Von Hand:** den Ordner `custom_components/energietracker` aus dem
+**Von Hand:** `energietracker.zip` aus dem
 [neuesten Release](https://github.com/Bingerminger/energietracker-integration/releases/latest)
-in den Ordner `custom_components` deiner Home-Assistant-Konfiguration kopieren
-und Home Assistant neu starten.
+laden, in den Ordner `custom_components/energietracker` deiner
+Home-Assistant-Konfiguration entpacken und Home Assistant neu starten.
 
 ### Dashboard in einer Minute
 
-<!-- PLACEHOLDER-EB (remove before release): like the English half, this section comes from the
-     brief of Paket B, not from the file. Check against examples/dashboard.yaml and its header. -->
-
 **Ein fertiges Dashboard:** [`examples/dashboard.yaml`](examples/dashboard.yaml)
-zeigt oben Zu tun und den nächsten Punkt, darunter je Verbrauchsart einen
-Abschnitt mit Saldo, Verbrauch seit Jahresbeginn, Prognose und Tagen seit
-Ablesung. Es nutzt nur Karten, die Home Assistant mitbringt.
+zeigt oben **Zu tun** und den **nächsten Termin**, darunter **je Verbrauchsart
+einen Abschnitt** mit Saldo, Verbrauch seit Jahresbeginn, Prognose und Tagen
+seit Ablesung, bei Heizöl und Pellets mit Füllstand und Bestand. Nur Karten,
+die Home Assistant mitbringt (Kachel, Anzeige, Verlaufsdiagramm, Markdown),
+nichts zu installieren. Die Anleitung steht englisch im Kopf der Datei.
 
-1. Unter **Einstellungen → Dashboards** ein neues, leeres Dashboard anlegen,
+1. **Platzhalter ersetzen:** Jede Entitäts-ID in Großbuchstaben, etwa
+   `sensor.ELECTRICITY_BALANCE`, steht für einen deiner Sensoren. Deine findest
+   du unter **Einstellungen → Geräte & Dienste → Energietracker →** Gerät des
+   Zählers **→** Sensor, dort in dessen Einstellungen (englisch „Entity ID“).
+2. **Abschnitte löschen,** deren Verbrauchsart du nicht erfasst; für einen
+   zweiten Zähler derselben Art den Abschnitt kopieren.
+3. Unter **Einstellungen → Dashboards** ein neues, leeres Dashboard anlegen,
    es öffnen, bearbeiten und im Menü den Editor für die Rohkonfiguration
-   öffnen (englisch „Raw configuration editor“).
-2. Den Inhalt von `examples/dashboard.yaml` einfügen.
-3. Die markierten Platzhalter der Entitäts-IDs durch deine ersetzen
-   (**Einstellungen → Geräte & Dienste → Entitäten**, nach „Energietracker“
-   suchen) und speichern.
+   öffnen (englisch „Raw configuration editor“). Alles durch die Datei
+   ersetzen und speichern.
+
+Die Verlaufsdiagramme füllen sich ab dem Tag, an dem du die Integration
+einrichtest.
 
 ### Sterne auf GitHub
 
@@ -350,7 +366,10 @@ Gerät **Energietracker** (eines je Installation):
 | Nächster Termin am | sein Datum | |
 
 Ein Gerät je Zähler, benannt nach Verbrauchsart und Zähler („Strom
-Hauptzähler“):
+Hauptzähler“). Beginnt ein Wort im Namen des Zählers schon mit der
+Verbrauchsart, trägt das Gerät nur den Namen des Zählers („Hauptzähler Gas“,
+nicht „Gas Hauptzähler Gas“). Verbrauch und Prognose zeigen das Symbol der
+Verbrauchsart:
 
 | Sensor | Zähler | Wert |
 |---|---|---|
@@ -418,6 +437,9 @@ In einer Vorlage: `{{ state_attr('sensor.strom_hauptzahler_saldo', 'projected_en
   Tankbuch des Energietrackers: Nach der letzten Lieferung „bis voll“ oder dem
   letzten Peilstand ist der Bestand aus dem bisherigen Verbrauch und den
   Heizgradtagen geschätzt.
+- Home Assistant 2026.3 zeigt einen negativen Saldo in Kacheln ohne Minus. Der
+  Zustand des Sensors behält das Vorzeichen (negativ = Guthaben), und Home
+  Assistant 2026.12 zeigt es an.
 
 ### Wenn etwas nicht stimmt
 
@@ -463,11 +485,17 @@ stabilen Schnittstellen `GET /api/summary` und `GET /api/todo` des
 Energietrackers, die nur wachsen: Ein neues Release des Energietrackers braucht
 kein neues Release der Integration.
 
-- **1.2.0:** eine Kategorie im Marketplace (**Energie → Zähler & Überwachung**);
-  die Geräte werden auf dem Weg angelegt, den Home Assistant 2026.11 eingeführt
-  hat, bevor der alte Weg in 2026.12 abgekündigt wird; ein Knopf in diesem
-  README für Marketplace und HACS. Sensoren, Entitäts-IDs und Werte bleiben
-  gleich.
+- **1.2.0:** Verbrauch und Prognose zeigen das Symbol der Verbrauchsart statt
+  überall eines Blitzes; ein Gerät, dessen Zählername die Verbrauchsart schon
+  enthält, nennt sie nicht mehr doppelt („Hauptzähler Gas“, nicht „Gas
+  Hauptzähler Gas“), solche Geräte bekommen mit dem Update einen neuen Namen;
+  ein fertiges Dashboard in `examples/dashboard.yaml`; jedes Release trägt die
+  Integration als `energietracker.zip`; eine Kategorie im Marketplace
+  (**Energie → Zähler & Überwachung**); die Geräte werden auf dem Weg angelegt,
+  den Home Assistant 2026.11 eingeführt hat, bevor der alte Weg in 2026.12
+  abgekündigt wird; ein Knopf in diesem README für Marketplace und HACS.
+  Sensoren und Werte bleiben gleich, bestehende Installationen behalten ihre
+  Entitäts-IDs.
 - Frühere Versionen: [Releases](https://github.com/Bingerminger/energietracker-integration/releases).
 
 ### Lizenz
