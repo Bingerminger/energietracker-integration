@@ -30,7 +30,7 @@ or later and Home Assistant 2026.3 or later.
 
 [Energietracker](https://github.com/Bingerminger/energietracker) is the
 self-hosted energy cockpit for your home; this custom integration reads it.
-**Try it first** in the [demo](https://bingerminger.github.io/energietracker/demo/),
+**Try Energietracker first** in the [demo](https://bingerminger.github.io/energietracker/demo/),
 which runs entirely in your browser with invented sample households, then
 install it as an [app in Home Assistant OS](https://github.com/Bingerminger/energietracker-ha)
 or with Docker.
@@ -55,8 +55,10 @@ restart Home Assistant.
 
 ## Dashboard in one minute
 
-<!-- PLACEHOLDER-EB (remove before release): check the steps against the header of
-     examples/dashboard.yaml from Paket B; add the dark screenshot if wanted. -->
+<!-- PLACEHOLDER-EB (remove before release): this whole section is written from the brief of
+     Paket B, not from the file. Check against examples/dashboard.yaml (content, "only built-in
+     cards", sections per kind of energy, whether the file is pasted whole, the steps in its
+     header) and cut what the file does not do. -->
 
 **A ready-made dashboard:** [`examples/dashboard.yaml`](examples/dashboard.yaml)
 shows To do and the next item at the top and one section per kind of energy
@@ -64,7 +66,8 @@ with balance, consumption this year, forecast and days since reading. It uses
 only cards built into Home Assistant.
 
 1. **Settings → Dashboards → Add dashboard → New dashboard from scratch**,
-   open it, then **⋮ → Edit dashboard → ⋮ → Raw configuration editor**.
+   open the new dashboard, choose **Edit dashboard** and then **Raw
+   configuration editor** in its menu.
 2. Paste the content of `examples/dashboard.yaml`.
 3. Replace the marked placeholder entity ids with yours (**Settings → Devices &
    services → Entities**, search for “Energietracker”) and save.
@@ -266,7 +269,7 @@ und antwortet deinem KI-Assistenten über MCP. Keine Cloud, kein YAML.
 
 Der [Energietracker](https://github.com/Bingerminger/energietracker) ist das
 selbst gehostete Energie-Cockpit für dein Zuhause; diese Integration liest ihn
-aus. **Erst ansehen** in der [Demo](https://bingerminger.github.io/energietracker/demo/),
+aus. **Den Energietracker erst ansehen** in der [Demo](https://bingerminger.github.io/energietracker/demo/),
 die ganz im Browser läuft, mit erfundenen Beispielhaushalten; dann als
 [App in Home Assistant OS](https://github.com/Bingerminger/energietracker-ha)
 oder mit Docker installieren.
@@ -291,17 +294,17 @@ und Home Assistant neu starten.
 
 ### Dashboard in einer Minute
 
-<!-- PLACEHOLDER-EB (remove before release): same steps as in the English half, check against
-     the header of examples/dashboard.yaml from Paket B. -->
+<!-- PLACEHOLDER-EB (remove before release): like the English half, this section comes from the
+     brief of Paket B, not from the file. Check against examples/dashboard.yaml and its header. -->
 
 **Ein fertiges Dashboard:** [`examples/dashboard.yaml`](examples/dashboard.yaml)
 zeigt oben Zu tun und den nächsten Punkt, darunter je Verbrauchsart einen
 Abschnitt mit Saldo, Verbrauch seit Jahresbeginn, Prognose und Tagen seit
 Ablesung. Es nutzt nur Karten, die Home Assistant mitbringt.
 
-1. **Einstellungen → Dashboards → Dashboard hinzufügen → Neues Dashboard von
-   Grund auf**, öffnen, dann **⋮ → Dashboard bearbeiten → ⋮ →
-   Rohkonfigurationseditor**.
+1. Unter **Einstellungen → Dashboards** ein neues, leeres Dashboard anlegen,
+   es öffnen, bearbeiten und im Menü den Editor für die Rohkonfiguration
+   öffnen (englisch „Raw configuration editor“).
 2. Den Inhalt von `examples/dashboard.yaml` einfügen.
 3. Die markierten Platzhalter der Entitäts-IDs durch deine ersetzen
    (**Einstellungen → Geräte & Dienste → Entitäten**, nach „Energietracker“
