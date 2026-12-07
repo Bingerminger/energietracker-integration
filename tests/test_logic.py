@@ -145,6 +145,13 @@ class MeterTest(unittest.TestCase):
             ("Heizöl", "Tank", "Heizöl Tank"),
             ("Strom", "HT/NT", "Strom HT/NT"),
             ("Gas", "", "Gas"),
+            ("Heizöl", "Heizöltank Keller", "Heizöltank Keller"),
+            ("Gas", "Werkstatt (Gas)", "Werkstatt (Gas)"),
+            ("Chaleur", "Compteur de chaleur", "Compteur de chaleur"),
+            # only at the start of a word: the label inside another word is not the utility
+            ("Eau", "Compteur bureau", "Eau Compteur bureau"),
+            ("Eau", "Réseau", "Eau Réseau"),
+            ("Wasser", "Warmwasser", "Wasser Warmwasser"),
         ]:
             self.assertEqual(want, logic.device_name({"utility_label": label, "name": name}), (label, name))
         self.assertEqual("Gaszähler", logic.device_name({"utility": "gas", "name": "Gaszähler"}), "key before 3.9.0")

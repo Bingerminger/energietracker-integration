@@ -303,25 +303,28 @@ def meter_icon(meter: dict[str, Any], key: str) -> str | None:
 
 
 def _comparable(text: str) -> str:
-    """Text for a comparison: one form of each letter, without case, hyphens and spaces alike."""
-    return " ".join(re.split(r"[\s\-‐‑‒–—]+", unicodedata.normalize("NFKC", text).casefold())).strip()
+    """Words for a comparison: one form of each letter, without case; hyphens, brackets and spaces separate alike."""
+    return " ".join(w for w in re.split(r"[\W_]+", unicodedata.normalize("NFKC", text).casefold()) if w)
 
 
 def device_name(meter: dict[str, Any]) -> str:
     """``Strom Hauptzähler`` — name of the utility and of the meter.
 
-    The utility goes in front only when the name of the meter does not
-    contain it yet (``Hauptzähler Gas``, ``Fernwärme-Hauptzähler``; case does
-    not count, a hyphen counts as a space). Only the name of the device
-    changes: Home Assistant keeps the entity ids it once gave, it finds the
-    entities by their unique id and the devices by their identifiers.
+    The utility goes in front only when the name of the meter already
+    contains it at the start of a word (``Hauptzähler Gas``,
+    ``Fernwärme-Hauptzähler``, ``Heizöltank``; case does not count, a hyphen
+    counts as a space). Inside a word it does not count: in the seven
+    languages of the app a short name such as ``Eau`` hides in ``Bureau``.
+    Only the name of the device changes: Home Assistant keeps the entity ids
+    it once gave, it finds the entities by their unique id and the devices by
+    their identifiers.
 
     ``utility_label`` comes with Energietracker 3.9.0; before that the key of
     the utility stands in.
     """
     label = str(meter.get("utility_label") or meter.get("utility") or "")
     name = str(meter.get("name") or "")
-    if label and name and _comparable(label) in _comparable(name):
+    if label and name and f" {_comparable(label)}" in f" {_comparable(name)}":
         return name.strip()
     return f"{label} {name or meter.get('meter_id') or ''}".strip()
 
