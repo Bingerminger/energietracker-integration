@@ -48,8 +48,13 @@ jobs:
           fi
           rm -f energietracker.zip
           (cd custom_components/energietracker && zip -r -X -q ../../energietracker.zip . -x '__pycache__/*' '*/__pycache__/*' '*.pyc')
-          unzip -Z1 energietracker.zip | grep -qx 'manifest.json'
-          if unzip -Z1 energietracker.zip | grep -q '__pycache__'; then
+          # the list first: grep -q in a pipe ends early and fails the step under pipefail (SIGPIPE)
+          names="$(unzip -Z1 energietracker.zip)"
+          if ! grep -qx 'manifest.json' <<< "$names"; then
+            echo "::error::manifest.json is not at the root of energietracker.zip"
+            exit 1
+          fi
+          if grep -q '__pycache__' <<< "$names"; then
             echo "::error::__pycache__ in energietracker.zip"
             exit 1
           fi
@@ -59,7 +64,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx 'energietracker.zip'; then
+          assets="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          if grep -qx 'energietracker.zip' <<< "$assets"; then
             gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern energietracker.zip --dir attached
             mkdir built-files attached-files
             unzip -q energietracker.zip -d built-files

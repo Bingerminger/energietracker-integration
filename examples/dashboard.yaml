@@ -1,0 +1,336 @@
+# Energietracker: dashboard for Home Assistant
+# ============================================
+#
+# A ready-made dashboard for the sensors of the Energietracker integration.
+# Built-in cards only (tile, gauge, history graph, Markdown), nothing to
+# install. On top "To do" and the next appointment, below one section per
+# utility with balance, consumption this year, forecast and days since the
+# last reading.
+#
+# Placeholders
+# ------------
+# Every entity id in CAPITALS, such as sensor.ELECTRICITY_BALANCE, is a
+# placeholder. Replace it with the entity id of your sensor:
+#
+#   Settings → Devices & services → Energietracker → the device of your meter
+#   → the sensor → ⚙ (settings) → "Entity ID"
+#
+# Home Assistant builds the entity id from the device and the name of the
+# sensor, in the language it had when you added the integration, for example
+# sensor.electricity_main_meter_balance or, in German, sensor.strom_hauptzahler_saldo.
+# Your own entity ids are what counts.
+#
+# The sensors of "To do" belong to the device "Energietracker":
+#   sensor.ENERGIETRACKER_TO_DO                To do (number, with the items)
+#   sensor.ENERGIETRACKER_NEXT_ITEM            Next item
+#   sensor.ENERGIETRACKER_NEXT_ITEM_DUE        Next item due
+#   sensor.ENERGIETRACKER_NEXT_APPOINTMENT     Next appointment
+#   sensor.ENERGIETRACKER_NEXT_APPOINTMENT_ON  Next appointment on
+#
+# How to add it
+# -------------
+# 1. Replace the placeholders (search and replace in an editor is fastest).
+# 2. Delete the sections of utilities you do not track. For a second meter of
+#    the same utility, copy its section.
+# 3. Settings → Dashboards → Add dashboard → New dashboard from scratch.
+#    Open it, then ✏ (edit dashboard) → ⋮ → Raw configuration editor,
+#    replace everything with this file and save.
+#
+# A card that names a placeholder shows "Entity not found" until you replace
+# it. The history graphs show the last 30 days the recorder keeps; they fill
+# up from the day you add the integration.
+#
+# Balance with Energietracker's sign: positive = back-payment, negative =
+# refund; for PV feed-in, positive is the payment you get.
+
+title: Energietracker
+views:
+  - title: Energietracker
+    path: energietracker
+    icon: mdi:home-lightning-bolt-outline
+    type: sections
+    max_columns: 4
+    sections:
+      # ── To do and the next appointment ─────────────────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: To do
+            icon: mdi:clipboard-check-outline
+          - type: tile
+            entity: sensor.ENERGIETRACKER_TO_DO
+            name: Open items
+          - type: tile
+            entity: sensor.ENERGIETRACKER_NEXT_ITEM_DUE
+            name: Next item due
+          - type: tile
+            entity: sensor.ENERGIETRACKER_NEXT_ITEM
+            name: Next item
+            grid_options:
+              columns: full
+          - type: markdown
+            content: |-
+              {% set items = state_attr('sensor.ENERGIETRACKER_TO_DO', 'items') or [] %}
+              {% for item in items %}
+              - **{{ item.title }}**{% if item.date %} · {{ item.date }}{% endif %}
+              {% else %}
+              Nothing to do right now.
+              {% endfor %}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Next appointment
+            icon: mdi:calendar-clock
+          - type: tile
+            entity: sensor.ENERGIETRACKER_NEXT_APPOINTMENT_ON
+            name: Next appointment on
+          - type: markdown
+            content: |-
+              {% set upcoming = state_attr('sensor.ENERGIETRACKER_TO_DO', 'next_upcoming') %}
+              {% if upcoming %}
+              **{{ upcoming.title }}**{% if upcoming.date %} · {{ upcoming.date }}{% endif %}
+              {% else %}
+              No appointment ahead.
+              {% endif %}
+
+      # ── Electricity ────────────────────────────────────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: Electricity
+            icon: mdi:lightning-bolt
+          - type: tile
+            entity: sensor.ELECTRICITY_BALANCE
+            name: Balance
+          - type: tile
+            entity: sensor.ELECTRICITY_CONSUMPTION_THIS_YEAR
+            name: This year
+          - type: tile
+            entity: sensor.ELECTRICITY_FORECAST_12_MONTHS
+            name: Next 12 months
+          - type: gauge
+            entity: sensor.ELECTRICITY_DAYS_SINCE_READING
+            name: Days since reading
+            min: 0
+            max: 90
+            severity:
+              green: 0
+              yellow: 31
+              red: 61
+          - type: history-graph
+            title: Balance
+            hours_to_show: 720
+            entities:
+              - entity: sensor.ELECTRICITY_BALANCE
+
+      # ── Gas ────────────────────────────────────────────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: Gas
+            icon: mdi:fire
+          - type: tile
+            entity: sensor.GAS_BALANCE
+            name: Balance
+          - type: tile
+            entity: sensor.GAS_CONSUMPTION_THIS_YEAR
+            name: This year
+          - type: tile
+            entity: sensor.GAS_FORECAST_12_MONTHS
+            name: Next 12 months
+          - type: gauge
+            entity: sensor.GAS_DAYS_SINCE_READING
+            name: Days since reading
+            min: 0
+            max: 90
+            severity:
+              green: 0
+              yellow: 31
+              red: 61
+          - type: history-graph
+            title: Balance
+            hours_to_show: 720
+            entities:
+              - entity: sensor.GAS_BALANCE
+
+      # ── Water ──────────────────────────────────────────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: Water
+            icon: mdi:water
+          - type: tile
+            entity: sensor.WATER_BALANCE
+            name: Balance
+          - type: tile
+            entity: sensor.WATER_CONSUMPTION_THIS_YEAR
+            name: This year
+          - type: tile
+            entity: sensor.WATER_FORECAST_12_MONTHS
+            name: Next 12 months
+          - type: gauge
+            entity: sensor.WATER_DAYS_SINCE_READING
+            name: Days since reading
+            min: 0
+            max: 90
+            severity:
+              green: 0
+              yellow: 31
+              red: 61
+          - type: history-graph
+            title: Balance
+            hours_to_show: 720
+            entities:
+              - entity: sensor.WATER_BALANCE
+
+      # ── District heating ───────────────────────────────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: District heating
+            icon: mdi:home-thermometer
+          - type: tile
+            entity: sensor.DISTRICT_HEATING_BALANCE
+            name: Balance
+          - type: tile
+            entity: sensor.DISTRICT_HEATING_CONSUMPTION_THIS_YEAR
+            name: This year
+          - type: tile
+            entity: sensor.DISTRICT_HEATING_FORECAST_12_MONTHS
+            name: Next 12 months
+          - type: gauge
+            entity: sensor.DISTRICT_HEATING_DAYS_SINCE_READING
+            name: Days since reading
+            min: 0
+            max: 90
+            severity:
+              green: 0
+              yellow: 31
+              red: 61
+          - type: history-graph
+            title: Balance
+            hours_to_show: 720
+            entities:
+              - entity: sensor.DISTRICT_HEATING_BALANCE
+
+      # ── Heating oil (deliveries: stock and fill level instead of a forecast) ──
+      - type: grid
+        cards:
+          - type: heading
+            heading: Heating oil
+            icon: mdi:barrel
+          - type: gauge
+            entity: sensor.HEATING_OIL_FILL_LEVEL
+            name: Fill level
+            min: 0
+            max: 100
+            severity:
+              red: 0
+              yellow: 20
+              green: 35
+          - type: tile
+            entity: sensor.HEATING_OIL_STOCK
+            name: Stock
+          - type: tile
+            entity: sensor.HEATING_OIL_CONSUMPTION_THIS_YEAR
+            name: This year
+          - type: tile
+            entity: sensor.HEATING_OIL_DAYS_SINCE_READING
+            name: Days since reading
+
+      # ── Pellets (deliveries: stock and fill level instead of a forecast) ──
+      - type: grid
+        cards:
+          - type: heading
+            heading: Pellets
+            icon: mdi:grain
+          - type: gauge
+            entity: sensor.PELLETS_FILL_LEVEL
+            name: Fill level
+            min: 0
+            max: 100
+            severity:
+              red: 0
+              yellow: 20
+              green: 35
+          - type: tile
+            entity: sensor.PELLETS_STOCK
+            name: Stock
+          - type: tile
+            entity: sensor.PELLETS_CONSUMPTION_THIS_YEAR
+            name: This year
+          - type: tile
+            entity: sensor.PELLETS_DAYS_SINCE_READING
+            name: Days since reading
+
+      # ── PV feed-in (the balance is the payment you get) ────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: PV feed-in
+            icon: mdi:transmission-tower-export
+          - type: tile
+            entity: sensor.PV_FEED_IN_BALANCE
+            name: Balance
+          - type: tile
+            entity: sensor.PV_FEED_IN_CONSUMPTION_THIS_YEAR
+            name: Fed in this year
+          - type: tile
+            entity: sensor.PV_FEED_IN_FORECAST_12_MONTHS
+            name: Next 12 months
+          - type: tile
+            entity: sensor.PV_FEED_IN_STILL_OUTSTANDING
+            name: Still outstanding
+          - type: gauge
+            entity: sensor.PV_FEED_IN_DAYS_SINCE_READING
+            name: Days since reading
+            min: 0
+            max: 90
+            severity:
+              green: 0
+              yellow: 31
+              red: 61
+
+      # ── PV generation (no contract, so no balance) ─────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: PV generation
+            icon: mdi:solar-power
+          - type: tile
+            entity: sensor.PV_GENERATION_CONSUMPTION_THIS_YEAR
+            name: Generated this year
+          - type: tile
+            entity: sensor.PV_GENERATION_FORECAST_12_MONTHS
+            name: Next 12 months
+          - type: gauge
+            entity: sensor.PV_GENERATION_DAYS_SINCE_READING
+            name: Days since reading
+            min: 0
+            max: 90
+            severity:
+              green: 0
+              yellow: 31
+              red: 61
+
+      # ── Heat (no contract, so no balance) ──────────────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: Heat
+            icon: mdi:radiator
+          - type: tile
+            entity: sensor.HEAT_CONSUMPTION_THIS_YEAR
+            name: This year
+          - type: tile
+            entity: sensor.HEAT_FORECAST_12_MONTHS
+            name: Next 12 months
+          - type: gauge
+            entity: sensor.HEAT_DAYS_SINCE_READING
+            name: Days since reading
+            min: 0
+            max: 90
+            severity:
+              green: 0
+              yellow: 31
+              red: 61

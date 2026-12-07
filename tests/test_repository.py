@@ -208,6 +208,100 @@ class IconSourceTest(unittest.TestCase):
         self.assertNotIn("ICONS = {", sensor, "the symbols live in logic.py")
 
 
+def slug(text: str) -> str:
+    """``Consumption this year`` → ``consumption_this_year``, as the entity id takes a sensor name."""
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
+
+
+class DashboardTest(unittest.TestCase):
+    """examples/dashboard.yaml: built-in cards only, placeholders in CAPITALS, one section per utility.
+
+    Checked without a YAML parser (standard library only); the farm loads the file into Home Assistant.
+    """
+
+    PATH = ROOT / "examples" / "dashboard.yaml"
+    #: Placeholder prefix of a section → key of the utility in Energietracker.
+    SECTIONS = {
+        "ELECTRICITY": "strom", "GAS": "gas", "WATER": "wasser", "DISTRICT_HEATING": "fernwaerme",
+        "HEATING_OIL": "heizoel", "PELLETS": "pellets", "PV_FEED_IN": "pv_einspeisung",
+        "PV_GENERATION": "pv_erzeugung", "HEAT": "waerme",
+    }
+    #: Card types that come with Home Assistant (2026.3 and later).
+    BUILT_IN = {"sections", "grid", "heading", "tile", "gauge", "history-graph", "statistics-graph", "markdown"}
+
+    def text(self) -> str:
+        self.assertTrue(self.PATH.is_file(), "examples/dashboard.yaml missing")
+        return self.PATH.read_text(encoding="utf-8")
+
+    def body(self) -> str:
+        return "\n".join(line for line in self.text().splitlines() if not line.lstrip().startswith("#"))
+
+    def sections(self) -> dict[str, str]:
+        """Text of each utility section, by its placeholder prefix."""
+        out = {}
+        for block in self.body().split("\n      - type: grid\n")[1:]:
+            prefixes = {p for p in self.SECTIONS if re.search(rf"sensor\.{p}_[A-Z]", block)}
+            prefixes = {p for p in prefixes if not any(q != p and q.startswith(p + "_") and q in prefixes for q in prefixes)}
+            if prefixes:
+                self.assertEqual(1, len(prefixes), prefixes)
+                out[prefixes.pop()] = block
+        return out
+
+    def test_built_in_cards_only(self):
+        types = set(re.findall(r"^\s*(?:- )?type: (\S+)$", self.body(), re.M))
+        self.assertTrue(types, "no cards")
+        self.assertLessEqual(types, self.BUILT_IN, types - self.BUILT_IN)
+        self.assertNotIn("custom:", self.text())
+
+    def test_placeholders_only_and_explained(self):
+        entities = set(re.findall(r"sensor\.[A-Za-z0-9_]+", self.body()))
+        self.assertTrue(entities)
+        for entity in entities:
+            self.assertRegex(entity, r"^sensor\.[A-Z][A-Z0-9_]*$", "a real entity id in a card instead of a placeholder")
+        head = self.text().split("\ntitle:", 1)[0]
+        for words in ("placeholder", "CAPITALS", "Entity ID", "Raw configuration editor", "Delete the sections"):
+            self.assertIn(words, head)
+        self.assertIsNone(re.search(r"[äöüß]", head), "the instructions are in English")
+
+    def test_placeholders_name_real_sensors(self):
+        """Each placeholder ends in the English name of a sensor of the integration (en.json)."""
+        names = {slug(v["name"]).upper(): k for k, v in load("en")["entity"]["sensor"].items()}
+        for entity in set(re.findall(r"sensor\.([A-Z][A-Z0-9_]*)", self.text())):
+            prefix = next((p for p in sorted(list(self.SECTIONS) + ["ENERGIETRACKER"], key=len, reverse=True)
+                           if entity.startswith(p + "_")), None)
+            self.assertIsNotNone(prefix, entity)
+            self.assertIn(entity[len(prefix) + 1:], names, entity)
+
+    def test_one_section_per_utility_with_its_sensors(self):
+        sections = self.sections()
+        self.assertEqual(set(self.SECTIONS), set(sections))
+        for prefix, block in sections.items():
+            utility = self.SECTIONS[prefix]
+            icon = re.search(r"type: heading\n\s+heading: .+\n\s+icon: (\S+)", block)
+            self.assertIsNotNone(icon, prefix)
+            self.assertEqual(logic.UTILITY_ICONS[utility], icon.group(1), f"{prefix}: symbol as on the sensors")
+            # A typical meter: with a contract where the utility has contracts (not PV generation, heat, and here
+            # not for deliveries), a tank for heating oil and pellets; its sensors as the integration makes them
+            deliveries = utility in ("heizoel", "pellets")
+            meter = {"utility": utility, "contract": None if deliveries or utility in ("pv_erzeugung", "waerme") else {},
+                     "tank": {} if deliveries else None}
+            sensors = load("en")["entity"]["sensor"]
+            want = {slug(sensors[key]["name"]) for key in logic.meter_sensor_keys(meter)}
+            have = {e[len(prefix) + 1:].lower() for e in re.findall(rf"sensor\.({prefix}_[A-Z0-9_]+)", block)}
+            self.assertLessEqual(want, have, f"{prefix}: {want - have}")
+            self.assertTrue({"consumption_this_year", "days_since_reading"} <= have, prefix)
+
+    def test_to_do_on_top_with_markdown(self):
+        body = self.body()
+        first = body.split("\n      - type: grid\n")[1]
+        self.assertIn("sensor.ENERGIETRACKER_TO_DO", first)
+        self.assertIn("type: markdown", first)
+        self.assertIn("state_attr('sensor.ENERGIETRACKER_TO_DO', 'items')", body,
+                      "items through state_attr: .attributes.items is the method of the dict")
+        self.assertIn("state_attr('sensor.ENERGIETRACKER_TO_DO', 'next_upcoming')", body)
+        self.assertNotIn(".attributes.items", body)
+
+
 class ReadmeTest(unittest.TestCase):
     README = (ROOT / "README.md").read_text(encoding="utf-8")
 
@@ -377,6 +471,8 @@ class ReleaseZipTest(unittest.TestCase):
         self.assertIn("gh release upload", attach)
         for name, script in steps.items():
             self.assertNotIn("${{", script, f"{name}: values from the event go through env, never into the script")
+            # Actions runs bash with pipefail: grep -q ends a pipe early and the writer dies of SIGPIPE (exit 141)
+            self.assertNotRegex(script, r"\|\s*grep\s+-\w*q", f"{name}: grep -q at the end of a pipe")
 
     def test_build_step_makes_the_zip_hacs_expects(self):
         """Runs the build step of the workflow on a copy of the folder with a stray __pycache__."""
