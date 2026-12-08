@@ -383,12 +383,23 @@ class GermanDashboardTest(DashboardTest):
         for key in ("balance", "days_since_reading", "tank_level", "tank_stock", "payouts_open"):
             self.assertIn(f"name: {sensors[key]['name']}\n", self.body(), key)
         self.assertIn(f"heading: {sensors['todo_count']['name']}\n", self.body())
-        for key in ("todo_next", "todo_next_date", "todo_upcoming_date"):
-            self.assertIn(f"name: {sensors[key]['name']}\n", self.body(), key)
+        self.assertIn(f"heading: {sensors['todo_upcoming']['name']}\n", self.body())
+        self.assertIn(f"name: {sensors['todo_next']['name']}\n", self.body())
         for prefix, heading in self.HEADINGS.items():
             self.assertIn(f"heading: {heading}\n", self.sections()[prefix], prefix)
         for english in ("Nothing to do", "No appointment", "Balance", "This year", "Next 12 months"):
             self.assertNotIn(english, self.body())
+
+    def test_tile_names_fit_side_by_side(self):
+        """Tiles side by side show about 14 characters (Home Assistant 2026.12, four columns, 1440 px wide, seen in
+        the demo house); longer German names ended in "…" ("Seit Jahresbeg…", "Nächste 12 M…"). Full-width tiles and
+        gauges have room for more."""
+        for block in self.body().split("\n          - type: ")[1:]:
+            if not block.startswith("tile") or "columns: full" in block:
+                continue
+            name = re.search(r"\n\s+name: (.+)", block)
+            self.assertIsNotNone(name, block)
+            self.assertLessEqual(len(name.group(1)), 14, name.group(1))
 
     def test_instructions_point_to_the_english_file(self):
         self.assertIn("examples/dashboard.yaml", self.head())

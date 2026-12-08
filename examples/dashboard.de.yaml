@@ -30,6 +30,10 @@
 #   sensor.ENERGIETRACKER_NEXT_APPOINTMENT     Nächster Termin
 #   sensor.ENERGIETRACKER_NEXT_APPOINTMENT_ON  Nächster Termin am
 #
+# Die Kacheln tragen kurze Namen („Dieses Jahr“, „Prognose“), damit sie
+# nebeneinander ganz zu lesen sind; die Sensoren heißen wie in der
+# Integration („Verbrauch seit Jahresbeginn“, „Prognose 12 Monate“).
+#
 # So fügst du es ein
 # ------------------
 # 1. Ersetze die Platzhalter (Suchen und Ersetzen im Editor geht am
@@ -69,7 +73,7 @@ views:
             name: Offene Punkte
           - type: tile
             entity: sensor.ENERGIETRACKER_NEXT_ITEM_DUE
-            name: Nächster Punkt fällig
+            name: Fällig am
           - type: tile
             entity: sensor.ENERGIETRACKER_NEXT_ITEM
             name: Nächster Punkt
@@ -90,7 +94,7 @@ views:
             icon: mdi:calendar-clock
           - type: tile
             entity: sensor.ENERGIETRACKER_NEXT_APPOINTMENT_ON
-            name: Nächster Termin am
+            name: Termin am
           - type: markdown
             content: |-
               {% set upcoming = state_attr('sensor.ENERGIETRACKER_TO_DO', 'next_upcoming') %}
@@ -111,10 +115,10 @@ views:
             name: Saldo
           - type: tile
             entity: sensor.ELECTRICITY_CONSUMPTION_THIS_YEAR
-            name: Seit Jahresbeginn
+            name: Dieses Jahr
           - type: tile
             entity: sensor.ELECTRICITY_FORECAST_12_MONTHS
-            name: Nächste 12 Monate
+            name: Prognose
           - type: gauge
             entity: sensor.ELECTRICITY_DAYS_SINCE_READING
             name: Tage seit Ablesung
@@ -141,10 +145,10 @@ views:
             name: Saldo
           - type: tile
             entity: sensor.GAS_CONSUMPTION_THIS_YEAR
-            name: Seit Jahresbeginn
+            name: Dieses Jahr
           - type: tile
             entity: sensor.GAS_FORECAST_12_MONTHS
-            name: Nächste 12 Monate
+            name: Prognose
           - type: gauge
             entity: sensor.GAS_DAYS_SINCE_READING
             name: Tage seit Ablesung
@@ -171,10 +175,10 @@ views:
             name: Saldo
           - type: tile
             entity: sensor.WATER_CONSUMPTION_THIS_YEAR
-            name: Seit Jahresbeginn
+            name: Dieses Jahr
           - type: tile
             entity: sensor.WATER_FORECAST_12_MONTHS
-            name: Nächste 12 Monate
+            name: Prognose
           - type: gauge
             entity: sensor.WATER_DAYS_SINCE_READING
             name: Tage seit Ablesung
@@ -201,10 +205,10 @@ views:
             name: Saldo
           - type: tile
             entity: sensor.DISTRICT_HEATING_CONSUMPTION_THIS_YEAR
-            name: Seit Jahresbeginn
+            name: Dieses Jahr
           - type: tile
             entity: sensor.DISTRICT_HEATING_FORECAST_12_MONTHS
-            name: Nächste 12 Monate
+            name: Prognose
           - type: gauge
             entity: sensor.DISTRICT_HEATING_DAYS_SINCE_READING
             name: Tage seit Ablesung
@@ -240,10 +244,10 @@ views:
             name: Bestand
           - type: tile
             entity: sensor.HEATING_OIL_CONSUMPTION_THIS_YEAR
-            name: Seit Jahresbeginn
+            name: Dieses Jahr
           - type: tile
             entity: sensor.HEATING_OIL_DAYS_SINCE_READING
-            name: Tage seit Ablesung
+            name: Seit Ablesung
 
       # ── Holzpellets (Lieferungen: Bestand und Füllstand statt einer Prognose) ──
       - type: grid
@@ -265,10 +269,10 @@ views:
             name: Bestand
           - type: tile
             entity: sensor.PELLETS_CONSUMPTION_THIS_YEAR
-            name: Seit Jahresbeginn
+            name: Dieses Jahr
           - type: tile
             entity: sensor.PELLETS_DAYS_SINCE_READING
-            name: Tage seit Ablesung
+            name: Seit Ablesung
 
       # ── PV-Einspeisung (der Saldo ist die Auszahlung, die du bekommst) ──
       - type: grid
@@ -281,10 +285,10 @@ views:
             name: Saldo
           - type: tile
             entity: sensor.PV_FEED_IN_CONSUMPTION_THIS_YEAR
-            name: Eingespeist seit Jahresbeginn
+            name: Eingespeist
           - type: tile
             entity: sensor.PV_FEED_IN_FORECAST_12_MONTHS
-            name: Nächste 12 Monate
+            name: Prognose
           - type: tile
             entity: sensor.PV_FEED_IN_STILL_OUTSTANDING
             name: Noch offen
@@ -306,10 +310,10 @@ views:
             icon: mdi:solar-power
           - type: tile
             entity: sensor.PV_GENERATION_CONSUMPTION_THIS_YEAR
-            name: Erzeugt seit Jahresbeginn
+            name: Erzeugt
           - type: tile
             entity: sensor.PV_GENERATION_FORECAST_12_MONTHS
-            name: Nächste 12 Monate
+            name: Prognose
           - type: gauge
             entity: sensor.PV_GENERATION_DAYS_SINCE_READING
             name: Tage seit Ablesung
@@ -328,10 +332,10 @@ views:
             icon: mdi:radiator
           - type: tile
             entity: sensor.HEAT_CONSUMPTION_THIS_YEAR
-            name: Seit Jahresbeginn
+            name: Dieses Jahr
           - type: tile
             entity: sensor.HEAT_FORECAST_12_MONTHS
-            name: Nächste 12 Monate
+            name: Prognose
           - type: gauge
             entity: sensor.HEAT_DAYS_SINCE_READING
             name: Tage seit Ablesung
