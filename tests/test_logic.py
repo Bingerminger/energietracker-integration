@@ -10,9 +10,11 @@ Home Assistant.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 import importlib.util
 from pathlib import Path
+from typing import TypedDict
 import unittest
 
 _PATH = Path(__file__).resolve().parents[1] / "custom_components" / "energietracker" / "logic.py"
@@ -125,6 +127,35 @@ class MeterTest(unittest.TestCase):
     def test_device_name(self):
         self.assertEqual("Strom Hauptzähler", logic.device_name(STROM))
         self.assertEqual("wasser Garten", logic.device_name(WASSER), "before 3.9.0 without utility_label")
+
+    def test_device_name_without_the_utility_twice(self):
+        """The name of the utility goes in front only when the name of the meter does not contain it yet.
+
+        Case does not count, a hyphen counts as a space, so "Fernwärme-Hauptzähler" stays as it is.
+        """
+        for label, name, want in [
+            ("Gas", "Hauptzähler Gas", "Hauptzähler Gas"),
+            ("Fernwärme", "Fernwärme-Hauptzähler", "Fernwärme-Hauptzähler"),
+            ("Strom", "STROM Keller", "STROM Keller"),
+            ("Strom", "Stromzähler", "Stromzähler"),
+            ("PV-Einspeisung", "PV Einspeisung Dach", "PV Einspeisung Dach"),
+            ("PV-Einspeisung", "pv-einspeisung", "pv-einspeisung"),
+            ("Fernwärme", "Fernwärme Keller", "Fernwärme Keller"),   # ä typed as a + combining diaeresis
+            ("Strom", "Hauptzähler", "Strom Hauptzähler"),
+            ("Heizöl", "Tank", "Heizöl Tank"),
+            ("Strom", "HT/NT", "Strom HT/NT"),
+            ("Gas", "", "Gas"),
+            ("Heizöl", "Heizöltank Keller", "Heizöltank Keller"),
+            ("Gas", "Werkstatt (Gas)", "Werkstatt (Gas)"),
+            ("Chaleur", "Compteur de chaleur", "Compteur de chaleur"),
+            # only at the start of a word: the label inside another word is not the utility
+            ("Eau", "Compteur bureau", "Eau Compteur bureau"),
+            ("Eau", "Réseau", "Eau Réseau"),
+            ("Wasser", "Warmwasser", "Wasser Warmwasser"),
+        ]:
+            self.assertEqual(want, logic.device_name({"utility_label": label, "name": name}), (label, name))
+        self.assertEqual("Gaszähler", logic.device_name({"utility": "gas", "name": "Gaszähler"}), "key before 3.9.0")
+        self.assertEqual("Strom m_strom_main", logic.device_name({"utility_label": "Strom", "meter_id": "m_strom_main"}))
 
     def test_group_contract_once_per_group(self):
         gc = {"group_id": "g_wp", "name": "Wärmepumpe", "contract": {"balance": -23.6, "projected_end_balance": -10.0}}
@@ -331,6 +362,238 @@ class VersionTest(unittest.TestCase):
         self.assertIsNone(logic.app_too_old({}), "unreadable counts as new enough")
         self.assertIsNone(logic.app_too_old({"app_version": ""}))
         self.assertEqual("3.9.0", logic.min_app_version())
+
+
+#: The nine utilities of Energietracker 3.14.0 (keys in src/Config/Utilities.php, ``utility`` in /api/summary).
+APP_UTILITIES = ("gas", "strom", "wasser", "fernwaerme", "heizoel", "pellets", "pv_einspeisung", "pv_erzeugung", "waerme")
+
+
+class IconTest(unittest.TestCase):
+    """A symbol per utility for consumption and forecast; without it Home Assistant shows a lightning bolt for every kWh."""
+
+    def test_every_utility_has_its_own_symbol(self):
+        icons = {}
+        for utility in APP_UTILITIES:
+            for key in ("year_to_date", "forecast_12m"):
+                icon = logic.meter_icon({"utility": utility}, key)
+                self.assertRegex(icon or "", r"^mdi:[a-z0-9]+(-[a-z0-9]+)*$", f"{utility} {key}")
+                icons.setdefault(utility, set()).add(icon)
+        self.assertTrue(all(len(v) == 1 for v in icons.values()), icons)
+        symbols = [next(iter(v)) for v in icons.values()]
+        self.assertEqual(len(symbols), len(set(symbols)), "two utilities with the same symbol")
+        self.assertEqual("mdi:lightning-bolt", logic.meter_icon({"utility": "strom"}, "year_to_date"))
+        for utility in ("gas", "heizoel", "pellets", "fernwaerme"):
+            self.assertNotEqual("mdi:lightning-bolt", logic.meter_icon({"utility": utility}, "year_to_date"), utility)
+
+    def test_symbol_from_the_utility_not_from_the_name(self):
+        meter = {"utility": "strom", "utility_label": "Gas", "name": "Gas"}
+        self.assertEqual(logic.meter_icon({"utility": "strom"}, "year_to_date"), logic.meter_icon(meter, "year_to_date"))
+        self.assertIsNone(logic.meter_icon({"utility": "wasserstoff", "utility_label": "Gas"}, "year_to_date"),
+                          "an unknown utility keeps the symbol of its device class")
+        self.assertIsNone(logic.meter_icon({}, "forecast_12m"))
+
+    def test_other_sensors_keep_their_symbols(self):
+        """Money, days and stock keep the symbol of their device class; the fill level has the gauge."""
+        for key in ("balance", "days_since_reading", "forecast_12m_cost", "tank_stock") + logic.PAYOUT_SENSORS:
+            self.assertIsNone(logic.meter_icon({"utility": "gas"}, key), key)
+        self.assertEqual("mdi:gauge", logic.meter_icon({"utility": "heizoel"}, "tank_level"))
+
+    def test_group_gets_the_symbol_of_its_utility(self):
+        summary = {"meters": [{"key": "strom.m_ht", "utility": "strom", "utility_label": "Strom", "name": "HT",
+                               "group_contract": {"group_id": "g1", "name": "HT/NT", "contract": {"balance": 1.0}},
+                               "group_forecast_12m": {"value": 10.0, "cost": 3.0}}]}
+        group = logic.group_meters(summary)[0]
+        self.assertEqual(logic.meter_icon({"utility": "strom"}, "forecast_12m"), logic.meter_icon(group, "forecast_12m"))
+
+
+# The device info of Home Assistant in three shapes (only the fields the integration uses).
+class DeviceInfo2026_3(TypedDict, total=False):
+    """2026.3: a TypedDict; a device names its hub only by the identifier pair."""
+
+    identifiers: set[tuple[str, str]]
+    name: str | None
+    via_device: tuple[str, str]
+
+
+class DeviceInfo2026_8(TypedDict, total=False):
+    """2026.8 to 2026.10: a TypedDict with ``via_device_id``."""
+
+    identifiers: set[tuple[str, str]]
+    name: str | None
+    via_device: tuple[str, str]
+    via_device_id: str
+
+
+@dataclass(slots=True, kw_only=True)
+class DeviceInfo2026_11:
+    """2026.11 and later: a dataclass, here without the dict layer (gone in 2027.12) and without ``via_device`` (2027.8).
+
+    ``**device_info``, ``__optional_keys__`` and ``__required_keys__`` fail on it.
+    """
+
+    identifiers: set[tuple[str, str]] | None = None
+    name: str | None = None
+    via_device_id: str | None = None
+
+
+#: What the dict layer of the device info of 2026.12 reported (in Home Assistant: a warning in the log).
+REPORTS: list[str] = []
+
+
+class _DeprecatedKeys:
+    """Like ``_DeprecatedTypedDictKeys`` of Home Assistant 2026.12: reading the key set reports and works."""
+
+    def __init__(self, name: str, keys: frozenset[str]) -> None:
+        self._name = name
+        self._keys = keys
+
+    def __get__(self, instance: object, owner: type) -> frozenset[str]:
+        REPORTS.append(f"{owner.__name__}.{self._name}")
+        return self._keys
+
+
+class _MappingLayer2026_12:
+    """Like ``_DeviceInfoMapping`` of 2026.12: dict-style use still works, but reports (gone in 2027.12)."""
+
+    __slots__ = ()
+    __iter__ = None
+
+    def _fields(self) -> tuple[str, ...]:
+        return tuple(f for f in ("identifiers", "name", "via_device", "via_device_id") if getattr(self, f) is not None)
+
+    def __getitem__(self, key: str) -> object:
+        REPORTS.append(f"[{key!r}]")
+        return getattr(self, key)
+
+    def __contains__(self, key: object) -> bool:
+        REPORTS.append(f"{key!r} in")
+        return key in self._fields()
+
+    def keys(self) -> tuple[str, ...]:
+        REPORTS.append("keys()")
+        return self._fields()
+
+    def items(self) -> tuple[tuple[str, object], ...]:
+        REPORTS.append("items()")
+        return tuple((f, getattr(self, f)) for f in self._fields())
+
+    def get(self, key: str, default: object = None) -> object:
+        REPORTS.append(f"get({key!r})")
+        return getattr(self, key, default)
+
+
+@dataclass(slots=True, kw_only=True)
+class DeviceInfo2026_12(_MappingLayer2026_12):
+    """2026.12 (seen in the image 2026.12.0, ``helpers/device_registry.py``): a dataclass with the dict layer.
+
+    ``via_device`` is still a field (deprecated, gone in 2027.8); the dict layer and the key sets of the TypedDict
+    report every use as deprecated.
+    """
+
+    identifiers: set[tuple[str, str]] | None = None
+    name: str | None = None
+    via_device: tuple[str, str] | None = None
+    via_device_id: str | None = None
+
+
+DeviceInfo2026_12.__required_keys__ = _DeprecatedKeys("__required_keys__", frozenset())
+DeviceInfo2026_12.__optional_keys__ = _DeprecatedKeys("__optional_keys__", frozenset({"identifiers", "name", "via_device_id"}))
+
+
+class _Device:
+    id = "hub-id"
+
+
+class RegistryBefore2026_11:
+    """The device registry up to 2026.10: only ``async_get_or_create`` with the fields as keywords."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, object]] = []
+
+    def async_get_or_create(self, *, config_entry_id: str, **fields: object) -> _Device:
+        self.calls.append(("async_get_or_create", config_entry_id, fields))
+        return _Device()
+
+
+class Registry2026_11(RegistryBefore2026_11):
+    """From 2026.11 also ``async_get_or_create_from_info``, which takes the device info as it is."""
+
+    def async_get_or_create_from_info(self, *, config_entry_id: str, device_info: object) -> _Device:
+        self.calls.append(("async_get_or_create_from_info", config_entry_id, device_info))
+        return _Device()
+
+
+class DeviceTest(unittest.TestCase):
+    """Devices from Home Assistant 2026.3 on: the integration looks for features, not for a version."""
+
+    HUB = ("energietracker", "inst")
+
+    def test_field_check_on_every_shape(self):
+        self.assertFalse(logic.device_info_has(DeviceInfo2026_3, "via_device_id"))
+        self.assertTrue(logic.device_info_has(DeviceInfo2026_8, "via_device_id"))
+        self.assertTrue(logic.device_info_has(DeviceInfo2026_11, "via_device_id"))
+        for shape in (DeviceInfo2026_3, DeviceInfo2026_8, DeviceInfo2026_11):
+            self.assertTrue(logic.device_info_has(shape, "name"), shape.__name__)
+            self.assertFalse(logic.device_info_has(shape, "no_such_field"), shape.__name__)
+
+    def test_a_meter_names_its_hub(self):
+        """By the registry id where the device info knows it, otherwise by the identifier pair."""
+        self.assertEqual({"via_device": self.HUB}, logic.hub_link(DeviceInfo2026_3, "hub-id", self.HUB))
+        for shape in (DeviceInfo2026_8, DeviceInfo2026_11):
+            self.assertEqual({"via_device_id": "hub-id"}, logic.hub_link(shape, "hub-id", self.HUB), shape.__name__)
+
+    def test_the_device_info_of_a_meter_builds_on_every_shape(self):
+        """sensor.py builds the device of a meter as ``DeviceInfo(..., **hub_link(...))``."""
+        for shape in (DeviceInfo2026_3, DeviceInfo2026_8, DeviceInfo2026_11):
+            info = shape(identifiers={("energietracker", "inst_strom.m")}, name="Strom Hauptzähler",
+                         **logic.hub_link(shape, "hub-id", self.HUB))
+            self.assertIsNotNone(info, shape.__name__)
+
+    def test_register_up_to_2026_10(self):
+        """Without ``async_get_or_create_from_info``: the fields of the TypedDict as keywords, as before."""
+        for shape in (DeviceInfo2026_3, DeviceInfo2026_8):
+            registry = RegistryBefore2026_11()
+            info = shape(identifiers={self.HUB}, name="Energietracker")
+            hub = logic.register_device(registry, "entry-1", info)
+            self.assertEqual("hub-id", hub.id)
+            self.assertEqual([("async_get_or_create", "entry-1", {"identifiers": {self.HUB}, "name": "Energietracker"})],
+                             registry.calls, shape.__name__)
+
+    def test_register_from_2026_11(self):
+        """With ``async_get_or_create_from_info``: the device info as it is, never unpacked."""
+        registry = Registry2026_11()
+        info = DeviceInfo2026_11(identifiers={self.HUB}, name="Energietracker")
+        hub = logic.register_device(registry, "entry-1", info)
+        self.assertEqual("hub-id", hub.id)
+        self.assertEqual(1, len(registry.calls))
+        method, entry, passed = registry.calls[0]
+        self.assertEqual(("async_get_or_create_from_info", "entry-1"), (method, entry))
+        self.assertIs(info, passed)
+
+    def test_nothing_deprecated_on_2026_12(self):
+        """2026.12 still answers the dict layer, but logs a deprecation for the integration: the helpers never use it.
+
+        A check like ``getattr(DeviceInfo, "__optional_keys__", None)`` passes the shape of 2027.12 (the
+        attribute is gone) and still logs on 2026.12; this shape catches it.
+        """
+        REPORTS.clear()
+        self.assertTrue(logic.device_info_has(DeviceInfo2026_12, "via_device_id"))
+        self.assertTrue(logic.device_info_has(DeviceInfo2026_12, "name"))
+        self.assertFalse(logic.device_info_has(DeviceInfo2026_12, "no_such_field"))
+        link = logic.hub_link(DeviceInfo2026_12, "hub-id", self.HUB)
+        self.assertEqual({"via_device_id": "hub-id"}, link)
+        meter = DeviceInfo2026_12(identifiers={("energietracker", "inst_strom.m")}, name="Strom Hauptzähler", **link)
+        self.assertEqual("hub-id", meter.via_device_id)
+        self.assertIsNone(meter.via_device)
+        registry = Registry2026_11()
+        info = DeviceInfo2026_12(identifiers={self.HUB}, name="Energietracker")
+        self.assertEqual("hub-id", logic.register_device(registry, "entry-1", info).id)
+        self.assertEqual([("async_get_or_create_from_info", "entry-1", info)], registry.calls)
+        self.assertEqual([], REPORTS, "deprecated dict-style use of the device info")
+        # the shape itself reports, so the empty list above means something
+        _ = DeviceInfo2026_12.__optional_keys__
+        dict(**info)
+        self.assertEqual(["DeviceInfo2026_12.__optional_keys__", "keys()", "['identifiers']", "['name']"], REPORTS)
 
 
 if __name__ == "__main__":

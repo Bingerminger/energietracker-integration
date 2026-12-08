@@ -1,0 +1,347 @@
+# Energietracker: Dashboard für Home Assistant
+# ============================================
+#
+# Ein fertiges Dashboard für die Sensoren der Integration „Energietracker“.
+# Nur Karten, die Home Assistant mitbringt (Kachel, Anzeige,
+# Verlaufsdiagramm, Markdown), nichts zu installieren. Oben „Zu tun“ und der
+# nächste Termin, darunter je Verbrauchsart ein Abschnitt mit Saldo,
+# Verbrauch seit Jahresbeginn, Prognose und Tagen seit Ablesung.
+#
+# Platzhalter
+# -----------
+# Jede Entitäts-ID in GROSSBUCHSTABEN, etwa sensor.ELECTRICITY_BALANCE, ist
+# ein Platzhalter. Ersetze ihn durch die Entitäts-ID deines Sensors:
+#
+#   Einstellungen → Geräte & Dienste → Energietracker → das Gerät deines
+#   Zählers → der Sensor → Einstellungen → „Entitäts-ID“ (mit einem Knopf
+#   zum Kopieren)
+#
+# Die Platzhalter sind dieselben wie in der englischen Vorlage
+# examples/dashboard.yaml. Home Assistant bildet die Entitäts-ID aus dem
+# Namen des Geräts und des Sensors, in der Sprache, die Home Assistant beim
+# Hinzufügen der Integration hatte, etwa sensor.strom_hauptzahler_saldo oder,
+# auf Englisch, sensor.electricity_main_meter_balance. Es zählen deine
+# eigenen Entitäts-IDs.
+#
+# Die Sensoren von „Zu tun“ gehören zum Gerät „Energietracker“:
+#   sensor.ENERGIETRACKER_TO_DO                Zu tun (Zahl, mit den Punkten)
+#   sensor.ENERGIETRACKER_NEXT_ITEM            Nächster Punkt
+#   sensor.ENERGIETRACKER_NEXT_ITEM_DUE        Nächster Punkt fällig
+#   sensor.ENERGIETRACKER_NEXT_APPOINTMENT     Nächster Termin
+#   sensor.ENERGIETRACKER_NEXT_APPOINTMENT_ON  Nächster Termin am
+#
+# Die Kacheln tragen kurze Namen („Dieses Jahr“, „Prognose“), damit sie
+# nebeneinander ganz zu lesen sind; die Sensoren heißen wie in der
+# Integration („Verbrauch seit Jahresbeginn“, „Prognose 12 Monate“).
+#
+# So fügst du es ein
+# ------------------
+# 1. Ersetze die Platzhalter (Suchen und Ersetzen im Editor geht am
+#    schnellsten).
+# 2. Lösche die Abschnitte der Verbrauchsarten, die du nicht erfasst. Für
+#    einen zweiten Zähler derselben Verbrauchsart kopiere seinen Abschnitt.
+# 3. Einstellungen → Dashboards → Dashboard hinzufügen → Neues Dashboard von
+#    Grund auf. Öffne es, dann Dashboard bearbeiten (der Stift) →
+#    Dashboard-Menü öffnen (die drei Punkte) → Raw-Konfigurationseditor,
+#    ersetze alles durch diese Datei und speichere.
+#
+# Eine Karte, die einen Platzhalter nennt, zeigt „Entität nicht gefunden“,
+# bis du ihn ersetzt. Die Verlaufsdiagramme zeigen die letzten 30 Tage, die
+# der Recorder aufhebt; sie füllen sich ab dem Tag, an dem du die
+# Integration hinzufügst.
+#
+# Saldo mit dem Vorzeichen des Energietrackers: positiv = Nachzahlung,
+# negativ = Guthaben; bei der PV-Einspeisung ist positiv die Auszahlung, die
+# du bekommst.
+
+title: Energietracker
+views:
+  - title: Energietracker
+    path: energietracker
+    icon: mdi:home-lightning-bolt-outline
+    type: sections
+    max_columns: 4
+    sections:
+      # ── Zu tun und der nächste Termin ──────────────────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: Zu tun
+            icon: mdi:clipboard-check-outline
+          - type: tile
+            entity: sensor.ENERGIETRACKER_TO_DO
+            name: Offene Punkte
+          - type: tile
+            entity: sensor.ENERGIETRACKER_NEXT_ITEM_DUE
+            name: Fällig am
+          - type: tile
+            entity: sensor.ENERGIETRACKER_NEXT_ITEM
+            name: Nächster Punkt
+            grid_options:
+              columns: full
+          - type: markdown
+            content: |-
+              {% set items = state_attr('sensor.ENERGIETRACKER_TO_DO', 'items') or [] %}
+              {% for item in items %}
+              - **{{ item.title }}**{% if item.date %} · {{ item.date }}{% endif %}
+              {% else %}
+              Gerade wartet nichts auf dich.
+              {% endfor %}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Nächster Termin
+            icon: mdi:calendar-clock
+          - type: tile
+            entity: sensor.ENERGIETRACKER_NEXT_APPOINTMENT_ON
+            name: Termin am
+          - type: markdown
+            content: |-
+              {% set upcoming = state_attr('sensor.ENERGIETRACKER_TO_DO', 'next_upcoming') %}
+              {% if upcoming %}
+              **{{ upcoming.title }}**{% if upcoming.date %} · {{ upcoming.date }}{% endif %}
+              {% else %}
+              Kein Termin in Sicht.
+              {% endif %}
+
+      # ── Strom ──────────────────────────────────────────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: Strom
+            icon: mdi:lightning-bolt
+          - type: tile
+            entity: sensor.ELECTRICITY_BALANCE
+            name: Saldo
+          - type: tile
+            entity: sensor.ELECTRICITY_CONSUMPTION_THIS_YEAR
+            name: Dieses Jahr
+          - type: tile
+            entity: sensor.ELECTRICITY_FORECAST_12_MONTHS
+            name: Prognose
+          - type: gauge
+            entity: sensor.ELECTRICITY_DAYS_SINCE_READING
+            name: Tage seit Ablesung
+            min: 0
+            max: 90
+            severity:
+              green: 0
+              yellow: 31
+              red: 61
+          - type: history-graph
+            title: Saldo
+            hours_to_show: 720
+            entities:
+              - entity: sensor.ELECTRICITY_BALANCE
+
+      # ── Gas ────────────────────────────────────────────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: Gas
+            icon: mdi:fire
+          - type: tile
+            entity: sensor.GAS_BALANCE
+            name: Saldo
+          - type: tile
+            entity: sensor.GAS_CONSUMPTION_THIS_YEAR
+            name: Dieses Jahr
+          - type: tile
+            entity: sensor.GAS_FORECAST_12_MONTHS
+            name: Prognose
+          - type: gauge
+            entity: sensor.GAS_DAYS_SINCE_READING
+            name: Tage seit Ablesung
+            min: 0
+            max: 90
+            severity:
+              green: 0
+              yellow: 31
+              red: 61
+          - type: history-graph
+            title: Saldo
+            hours_to_show: 720
+            entities:
+              - entity: sensor.GAS_BALANCE
+
+      # ── Wasser ─────────────────────────────────────────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: Wasser
+            icon: mdi:water
+          - type: tile
+            entity: sensor.WATER_BALANCE
+            name: Saldo
+          - type: tile
+            entity: sensor.WATER_CONSUMPTION_THIS_YEAR
+            name: Dieses Jahr
+          - type: tile
+            entity: sensor.WATER_FORECAST_12_MONTHS
+            name: Prognose
+          - type: gauge
+            entity: sensor.WATER_DAYS_SINCE_READING
+            name: Tage seit Ablesung
+            min: 0
+            max: 90
+            severity:
+              green: 0
+              yellow: 31
+              red: 61
+          - type: history-graph
+            title: Saldo
+            hours_to_show: 720
+            entities:
+              - entity: sensor.WATER_BALANCE
+
+      # ── Fernwärme ──────────────────────────────────────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: Fernwärme
+            icon: mdi:home-thermometer
+          - type: tile
+            entity: sensor.DISTRICT_HEATING_BALANCE
+            name: Saldo
+          - type: tile
+            entity: sensor.DISTRICT_HEATING_CONSUMPTION_THIS_YEAR
+            name: Dieses Jahr
+          - type: tile
+            entity: sensor.DISTRICT_HEATING_FORECAST_12_MONTHS
+            name: Prognose
+          - type: gauge
+            entity: sensor.DISTRICT_HEATING_DAYS_SINCE_READING
+            name: Tage seit Ablesung
+            min: 0
+            max: 90
+            severity:
+              green: 0
+              yellow: 31
+              red: 61
+          - type: history-graph
+            title: Saldo
+            hours_to_show: 720
+            entities:
+              - entity: sensor.DISTRICT_HEATING_BALANCE
+
+      # ── Heizöl (Lieferungen: Bestand und Füllstand statt einer Prognose) ──
+      - type: grid
+        cards:
+          - type: heading
+            heading: Heizöl
+            icon: mdi:barrel
+          - type: gauge
+            entity: sensor.HEATING_OIL_FILL_LEVEL
+            name: Füllstand
+            min: 0
+            max: 100
+            severity:
+              red: 0
+              yellow: 20
+              green: 35
+          - type: tile
+            entity: sensor.HEATING_OIL_STOCK
+            name: Bestand
+          - type: tile
+            entity: sensor.HEATING_OIL_CONSUMPTION_THIS_YEAR
+            name: Dieses Jahr
+          - type: tile
+            entity: sensor.HEATING_OIL_DAYS_SINCE_READING
+            name: Seit Ablesung
+
+      # ── Holzpellets (Lieferungen: Bestand und Füllstand statt einer Prognose) ──
+      - type: grid
+        cards:
+          - type: heading
+            heading: Holzpellets
+            icon: mdi:grain
+          - type: gauge
+            entity: sensor.PELLETS_FILL_LEVEL
+            name: Füllstand
+            min: 0
+            max: 100
+            severity:
+              red: 0
+              yellow: 20
+              green: 35
+          - type: tile
+            entity: sensor.PELLETS_STOCK
+            name: Bestand
+          - type: tile
+            entity: sensor.PELLETS_CONSUMPTION_THIS_YEAR
+            name: Dieses Jahr
+          - type: tile
+            entity: sensor.PELLETS_DAYS_SINCE_READING
+            name: Seit Ablesung
+
+      # ── PV-Einspeisung (der Saldo ist die Auszahlung, die du bekommst) ──
+      - type: grid
+        cards:
+          - type: heading
+            heading: PV-Einspeisung
+            icon: mdi:transmission-tower-export
+          - type: tile
+            entity: sensor.PV_FEED_IN_BALANCE
+            name: Saldo
+          - type: tile
+            entity: sensor.PV_FEED_IN_CONSUMPTION_THIS_YEAR
+            name: Eingespeist
+          - type: tile
+            entity: sensor.PV_FEED_IN_FORECAST_12_MONTHS
+            name: Prognose
+          - type: tile
+            entity: sensor.PV_FEED_IN_STILL_OUTSTANDING
+            name: Noch offen
+          - type: gauge
+            entity: sensor.PV_FEED_IN_DAYS_SINCE_READING
+            name: Tage seit Ablesung
+            min: 0
+            max: 90
+            severity:
+              green: 0
+              yellow: 31
+              red: 61
+
+      # ── PV-Erzeugung (ohne Vertrag, also ohne Saldo) ───────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: PV-Erzeugung
+            icon: mdi:solar-power
+          - type: tile
+            entity: sensor.PV_GENERATION_CONSUMPTION_THIS_YEAR
+            name: Erzeugt
+          - type: tile
+            entity: sensor.PV_GENERATION_FORECAST_12_MONTHS
+            name: Prognose
+          - type: gauge
+            entity: sensor.PV_GENERATION_DAYS_SINCE_READING
+            name: Tage seit Ablesung
+            min: 0
+            max: 90
+            severity:
+              green: 0
+              yellow: 31
+              red: 61
+
+      # ── Heizwärme (ohne Vertrag, also ohne Saldo) ──────────────────────
+      - type: grid
+        cards:
+          - type: heading
+            heading: Heizwärme
+            icon: mdi:radiator
+          - type: tile
+            entity: sensor.HEAT_CONSUMPTION_THIS_YEAR
+            name: Dieses Jahr
+          - type: tile
+            entity: sensor.HEAT_FORECAST_12_MONTHS
+            name: Prognose
+          - type: gauge
+            entity: sensor.HEAT_DAYS_SINCE_READING
+            name: Tage seit Ablesung
+            min: 0
+            max: 90
+            severity:
+              green: 0
+              yellow: 31
+              red: 61

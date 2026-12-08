@@ -14,7 +14,9 @@ The integration reads two endpoints:
 from __future__ import annotations
 
 from datetime import date
+import re
 from typing import Any
+import unicodedata
 from urllib.parse import urlsplit
 
 API_PREFIX = "/api.php/api"
@@ -57,6 +59,27 @@ TANK_ATTRIBUTES = ("capacity", "estimated_from")
 
 #: Units of a tank that get a device class; any other unit stays as it is.
 TANK_UNIT_CLASSES = {"L": "volume_storage", "kg": "weight"}
+
+#: Symbol of each utility, by its key in Energietracker (``utility`` in /api/summary), for consumption and
+#: forecast. Without it Home Assistant shows the symbol of the device class: a lightning bolt for every kWh, also
+#: for gas, heating oil, pellets and district heating. An unknown utility keeps that symbol.
+UTILITY_ICONS = {
+    "gas": "mdi:fire",
+    "strom": "mdi:lightning-bolt",
+    "wasser": "mdi:water",
+    "fernwaerme": "mdi:home-thermometer",
+    "heizoel": "mdi:barrel",
+    "pellets": "mdi:grain",
+    "pv_einspeisung": "mdi:transmission-tower-export",
+    "pv_erzeugung": "mdi:solar-power",
+    "waerme": "mdi:radiator",
+}
+
+#: Sensors that show the symbol of their utility.
+UTILITY_ICON_SENSORS = ("year_to_date", "forecast_12m")
+
+#: Sensors without a device class get a symbol of their own.
+SENSOR_ICONS = {"tank_level": "mdi:gauge"}
 
 #: Fields of a "To do" item that go into state attributes.
 ITEM_FIELDS = ("title", "date", "kind", "severity")
@@ -266,15 +289,44 @@ def meter_kind(meter: dict[str, Any], key: str) -> tuple[str | None, str | None]
     return None, unit
 
 
+def meter_icon(meter: dict[str, Any], key: str) -> str | None:
+    """Symbol of a meter sensor, ``None`` for the symbol of its device class.
+
+    Consumption and forecast show the symbol of the utility (``utility``, never the name of the meter); money,
+    days and stock keep the symbol of their device class.
+    """
+    if key in SENSOR_ICONS:
+        return SENSOR_ICONS[key]
+    if key in UTILITY_ICON_SENSORS:
+        return UTILITY_ICONS.get(str(meter.get("utility") or ""))
+    return None
+
+
+def _comparable(text: str) -> str:
+    """Words for a comparison: one form of each letter, without case; hyphens, brackets and spaces separate alike."""
+    return " ".join(w for w in re.split(r"[\W_]+", unicodedata.normalize("NFKC", text).casefold()) if w)
+
+
 def device_name(meter: dict[str, Any]) -> str:
     """``Strom Hauptzähler`` — name of the utility and of the meter.
+
+    The utility goes in front only when the name of the meter already
+    contains it at the start of a word (``Hauptzähler Gas``,
+    ``Fernwärme-Hauptzähler``, ``Heizöltank``; case does not count, a hyphen
+    counts as a space). Inside a word it does not count: in the seven
+    languages of the app a short name such as ``Eau`` hides in ``Bureau``.
+    Only the name of the device changes: Home Assistant keeps the entity ids
+    it once gave, it finds the entities by their unique id and the devices by
+    their identifiers.
 
     ``utility_label`` comes with Energietracker 3.9.0; before that the key of
     the utility stands in.
     """
-    label = meter.get("utility_label") or meter.get("utility") or ""
-    name = meter.get("name") or meter.get("meter_id") or ""
-    return f"{label} {name}".strip()
+    label = str(meter.get("utility_label") or meter.get("utility") or "")
+    name = str(meter.get("name") or "")
+    if label and name and f" {_comparable(label)}" in f" {_comparable(name)}":
+        return name.strip()
+    return f"{label} {name or meter.get('meter_id') or ''}".strip()
 
 
 def todo_next(todo: dict[str, Any]) -> dict[str, Any] | None:
@@ -357,3 +409,46 @@ def parse_date(value: Any) -> date | None:
         return date.fromisoformat(value[:10])
     except ValueError:
         return None
+
+
+# ── Devices, across the Home Assistant versions ────────────────────────────
+#
+# Home Assistant 2026.11 made DeviceInfo a dataclass, before it was a
+# TypedDict. Using a device info like a dict (unpacking it, ``in``, the key
+# sets of the TypedDict) is deprecated in 2026.12 and stops working in
+# 2027.12. Both helpers look for a feature, not for a version number, so the
+# same code runs from Home Assistant 2026.3 on. They take the class and the
+# registry as arguments and import nothing from Home Assistant.
+
+
+def device_info_has(info_class: Any, field: str) -> bool:
+    """Whether the device info of this Home Assistant knows a field.
+
+    ``__annotations__`` lists the fields of the dataclass (2026.11 and later)
+    and the keys of the TypedDict before it.
+    """
+    return field in getattr(info_class, "__annotations__", {})
+
+
+def hub_link(info_class: Any, hub_id: str, hub_identifier: tuple[str, str]) -> dict[str, Any]:
+    """How a meter names its hub, the device "Energietracker".
+
+    By the registry id (``via_device_id``, Home Assistant 2026.8 and later)
+    where the device info knows it, otherwise by the identifier pair
+    (``via_device``, deprecated and gone in 2027.8).
+    """
+    if device_info_has(info_class, "via_device_id"):
+        return {"via_device_id": hub_id}
+    return {"via_device": hub_identifier}
+
+
+def register_device(registry: Any, config_entry_id: str, device_info: Any) -> Any:
+    """Create or update a device in the registry and return it.
+
+    From 2026.11 the registry takes the device info as it is
+    (``async_get_or_create_from_info``); before that, its fields as keywords.
+    """
+    from_info = getattr(registry, "async_get_or_create_from_info", None)
+    if from_info is not None:
+        return from_info(config_entry_id=config_entry_id, device_info=device_info)
+    return registry.async_get_or_create(config_entry_id=config_entry_id, **device_info)

@@ -19,11 +19,14 @@ from .logic import (
     all_meters,
     balance_attributes,
     device_name,
+    hub_link,
     item_fields,
+    meter_icon,
     meter_kind,
     meter_sensor_keys,
     meter_value,
     parse_date,
+    register_device,
     tank_attributes,
     todo_attributes,
     todo_next,
@@ -49,16 +52,8 @@ UNITS = {
     "%": PERCENTAGE,
 }
 
-#: Sensors without a device class get an icon of their own.
-ICONS = {"tank_level": "mdi:gauge"}
-
 #: Whole litres, kilograms and per cent; amounts in cents; the rest with one decimal.
 DISPLAY_PRECISION = {"tank_stock": 0, "tank_level": 0}
-
-#: Home Assistant 2026.8 links a device to its hub by the registry id
-#: (``via_device_id``); the identifier pair (``via_device``) is deprecated and
-#: goes away in 2027.8. Older versions only know the pair.
-VIA_DEVICE_ID = "via_device_id" in (DeviceInfo.__optional_keys__ | DeviceInfo.__required_keys__)
 
 
 def installation_device(coordinator: EnergietrackerCoordinator, instance: str) -> DeviceInfo:
@@ -77,9 +72,11 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     instance = instance_id(entry)
-    # The installation first, so the meters can name it as their hub.
-    hub = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **installation_device(coordinator, instance))
-    via: dict[str, Any] = {"via_device_id": hub.id} if VIA_DEVICE_ID else {"via_device": (DOMAIN, instance)}
+    # The installation first, so the meters can name it as their hub. How the
+    # registry takes a device and how a meter names its hub depend on the
+    # version of Home Assistant (logic.register_device, logic.hub_link).
+    hub = register_device(dr.async_get(hass), entry.entry_id, installation_device(coordinator, instance))
+    via = hub_link(DeviceInfo, hub.id, (DOMAIN, instance))
     entities: list[SensorEntity] = [
         TodoCountSensor(coordinator, instance),
         TodoNextSensor(coordinator, instance),
@@ -245,8 +242,9 @@ class MeterSensor(EnergietrackerEntity, SensorEntity):
             self._attr_suggested_display_precision = DISPLAY_PRECISION[key]
         elif key != "days_since_reading":
             self._attr_suggested_display_precision = 1
-        if key in ICONS:
-            self._attr_icon = ICONS[key]
+        # Symbol of the utility for consumption and forecast (otherwise a lightning bolt for every kWh)
+        if icon := meter_icon(meter, key):
+            self._attr_icon = icon
         self._attr_native_unit_of_measurement = UNITS.get(unit or "", unit)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{instance}_{self._meter_key}")},

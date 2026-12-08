@@ -1,4 +1,6 @@
 {
   "name": "Energietracker",
-  "homeassistant": "2026.3.0"
+  "filename": "energietracker.zip",
+  "homeassistant": "2026.3.0",
+  "zip_release": true
 }

@@ -1,0 +1,78 @@
+name: Release asset
+
+# HACS and the Marketplace install a release from its ZIP asset and show how
+# often that asset was downloaded (hacs.json: zip_release, filename). This
+# workflow builds energietracker.zip from custom_components/energietracker of
+# the tag (the files of the folder at the root of the ZIP, no __pycache__) and
+# attaches it when a release is published.
+#
+# The release is best created with the ZIP already attached
+# (`gh release create vX.Y.Z energietracker.zip`: gh uploads the asset before it
+# publishes). Then this workflow only checks that the attached ZIP has the
+# content of the tag; otherwise it attaches the ZIP itself, about a minute
+# after publishing. A manual run attaches the ZIP to an existing release.
+#
+# Actions are pinned to a commit, as in validate.yml.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release, for example v1.2.0
+        required: true
+
+permissions: {}
+
+jobs:
+  zip:
+    name: ZIP of the integration
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Build energietracker.zip
+        run: |
+          version="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' custom_components/energietracker/manifest.json)"
+          if [ "v$version" != "$TAG" ] && [ "$version" != "$TAG" ]; then
+            echo "::error::manifest.json has version $version, the release is $TAG"
+            exit 1
+          fi
+          rm -f energietracker.zip
+          (cd custom_components/energietracker && zip -r -X -q ../../energietracker.zip . -x '__pycache__/*' '*/__pycache__/*' '*.pyc')
+          # the list first: grep -q in a pipe ends early and fails the step under pipefail (SIGPIPE)
+          names="$(unzip -Z1 energietracker.zip)"
+          if ! grep -qx 'manifest.json' <<< "$names"; then
+            echo "::error::manifest.json is not at the root of energietracker.zip"
+            exit 1
+          fi
+          if grep -q '__pycache__' <<< "$names"; then
+            echo "::error::__pycache__ in energietracker.zip"
+            exit 1
+          fi
+          unzip -l energietracker.zip
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          if grep -qx 'energietracker.zip' <<< "$assets"; then
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern energietracker.zip --dir attached
+            mkdir built-files attached-files
+            unzip -q energietracker.zip -d built-files
+            unzip -q attached/energietracker.zip -d attached-files
+            diff -r built-files attached-files
+            echo "energietracker.zip is attached and has the content of $TAG"
+          else
+            gh release upload "$TAG" energietracker.zip --repo "$GITHUB_REPOSITORY"
+            echo "energietracker.zip attached to $TAG"
+          fi
