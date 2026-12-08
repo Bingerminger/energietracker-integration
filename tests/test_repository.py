@@ -220,6 +220,10 @@ class DashboardTest(unittest.TestCase):
     """
 
     PATH = ROOT / "examples" / "dashboard.yaml"
+    #: The words of the menus as Home Assistant 2026.12 shows them (seen in the farm), in the language of the file.
+    HEAD_WORDS = ("placeholder", "CAPITALS", "Devices & services", "Entity ID", "New dashboard from scratch",
+                  "Edit dashboard", "Open dashboard menu", "Raw configuration editor", "Delete the sections")
+    LANGUAGE = "en"
     #: Placeholder prefix of a section → key of the utility in Energietracker.
     SECTIONS = {
         "ELECTRICITY": "strom", "GAS": "gas", "WATER": "wasser", "DISTRICT_HEATING": "fernwaerme",
@@ -230,7 +234,7 @@ class DashboardTest(unittest.TestCase):
     BUILT_IN = {"sections", "grid", "heading", "tile", "gauge", "history-graph", "statistics-graph", "markdown"}
 
     def text(self) -> str:
-        self.assertTrue(self.PATH.is_file(), "examples/dashboard.yaml missing")
+        self.assertTrue(self.PATH.is_file(), f"examples/{self.PATH.name} missing")
         return self.PATH.read_text(encoding="utf-8")
 
     def body(self) -> str:
@@ -258,13 +262,16 @@ class DashboardTest(unittest.TestCase):
         self.assertTrue(entities)
         for entity in entities:
             self.assertRegex(entity, r"^sensor\.[A-Z][A-Z0-9_]*$", "a real entity id in a card instead of a placeholder")
-        head = " ".join(line.lstrip("# ") for line in self.text().split("\ntitle:", 1)[0].splitlines())
-        # the words of the menus as Home Assistant 2026.12 shows them (seen in the farm)
-        for words in ("placeholder", "CAPITALS", "Devices & services", "Entity ID", "New dashboard from scratch",
-                      "Edit dashboard", "Open dashboard menu", "Raw configuration editor", "Delete the sections"):
+        head = self.head()
+        for words in self.HEAD_WORDS:
             self.assertIn(words, head)
-        self.assertIsNone(re.search(r"[äöüß]", head), "the instructions are in English")
+        if self.LANGUAGE == "en":
+            self.assertIsNone(re.search(r"[äöüß]", head), "the instructions are in English")
         self.assertIsNone(re.search(r"[☀-➿\U0001f300-\U0001faff]", head), "words instead of symbols")
+
+    def head(self) -> str:
+        """The instructions in the comment block above ``title:``, as one line."""
+        return " ".join(line.lstrip("# ") for line in self.text().split("\ntitle:", 1)[0].splitlines())
 
     def test_placeholders_name_real_sensors(self):
         """Each placeholder ends in the English name of a sensor of the integration (en.json)."""
@@ -305,6 +312,88 @@ class DashboardTest(unittest.TestCase):
         self.assertNotIn(".attributes.items", body)
 
 
+#: Keys of a card whose value is text for people (translated); every other value stays as in the English file.
+TEXT_KEYS = {"heading", "name", "title"}
+
+
+def skeleton(body: str) -> list[tuple]:
+    """The structure of a dashboard without its texts: every key at its indent with its value, texts blanked.
+
+    Lines of a Markdown card keep their Jinja (``{% … %}``, ``{{ … }}``) and lose only plain sentences.
+    """
+    out = []
+    for line in body.splitlines():
+        if not line.strip():
+            continue
+        match = re.match(r"^(\s*)(- )?([\w-]+):(.*)$", line)
+        if match:
+            indent, dash, key, value = match.groups()
+            out.append((len(indent), bool(dash), key, "<text>" if key in TEXT_KEYS else value.strip()))
+        elif "{%" in line or "{{" in line:
+            out.append(("jinja", line.strip()))
+        else:
+            out.append(("text", len(line) - len(line.lstrip())))
+    return out
+
+
+class GermanDashboardTest(DashboardTest):
+    """examples/dashboard.de.yaml: the same dashboard with German texts and instructions.
+
+    Runs every check of DashboardTest on the German file, then compares it with the English one: the same
+    placeholders in the same order and the same cards, so the demo house and the farm fill both the same way.
+    """
+
+    PATH = ROOT / "examples" / "dashboard.de.yaml"
+    #: The words of the menus as Home Assistant 2026.12 shows them in German (its translations
+    #: ui.panel.config.lovelace.dashboards.dialog_new.create_empty, ui.panel.lovelace.menu.configure_ui,
+    #: ui.panel.lovelace.editor.menu.open and .raw_editor, ui.panel.config.dashboard.devices.main,
+    #: ui.dialogs.entity_registry.editor.entity_id, ui.card.common.entity_not_found).
+    HEAD_WORDS = ("Platzhalter", "GROSSBUCHSTABEN", "Geräte & Dienste", "Entitäts-ID", "Dashboard hinzufügen",
+                  "Neues Dashboard von Grund auf", "Dashboard bearbeiten", "Dashboard-Menü öffnen",
+                  "Raw-Konfigurationseditor", "Lösche die Abschnitte", "Entität nicht gefunden")
+    LANGUAGE = "de"
+    #: Headings of the sections: the names of the utilities in Energietracker (public/locales/de.json, utilityNames).
+    HEADINGS = {
+        "ELECTRICITY": "Strom", "GAS": "Gas", "WATER": "Wasser", "DISTRICT_HEATING": "Fernwärme",
+        "HEATING_OIL": "Heizöl", "PELLETS": "Holzpellets", "PV_FEED_IN": "PV-Einspeisung",
+        "PV_GENERATION": "PV-Erzeugung", "HEAT": "Heizwärme",
+    }
+
+    def english(self) -> str:
+        return "\n".join(line for line in DashboardTest.PATH.read_text(encoding="utf-8").splitlines()
+                         if not line.lstrip().startswith("#"))
+
+    def test_same_placeholders_in_the_same_order(self):
+        pattern = r"sensor\.[A-Z][A-Z0-9_]*"
+        self.assertEqual(re.findall(pattern, self.english()), re.findall(pattern, self.body()))
+
+    def test_same_cards_as_the_english_file(self):
+        english, german = skeleton(self.english()), skeleton(self.body())
+        self.assertEqual(len(english), len(german), "number of lines")
+        for number, (en, de) in enumerate(zip(english, german), 1):
+            self.assertEqual(en, de, f"line {number} of the body")
+
+    def test_texts_in_german(self):
+        """Every heading, name and title is translated, in the words of the integration and of Energietracker."""
+        english_texts = re.findall(r"^\s*(?:- )?(?:heading|name): (.+)$", self.english(), re.M)
+        german_texts = re.findall(r"^\s*(?:- )?(?:heading|name): (.+)$", self.body(), re.M)
+        same = {en for en, de in zip(english_texts, german_texts) if en == de and en not in ("Gas",)}
+        self.assertFalse(same, f"not translated: {same}")
+        sensors = load("de")["entity"]["sensor"]
+        for key in ("balance", "days_since_reading", "tank_level", "tank_stock", "payouts_open"):
+            self.assertIn(f"name: {sensors[key]['name']}\n", self.body(), key)
+        self.assertIn(f"heading: {sensors['todo_count']['name']}\n", self.body())
+        for key in ("todo_next", "todo_next_date", "todo_upcoming_date"):
+            self.assertIn(f"name: {sensors[key]['name']}\n", self.body(), key)
+        for prefix, heading in self.HEADINGS.items():
+            self.assertIn(f"heading: {heading}\n", self.sections()[prefix], prefix)
+        for english in ("Nothing to do", "No appointment", "Balance", "This year", "Next 12 months"):
+            self.assertNotIn(english, self.body())
+
+    def test_instructions_point_to_the_english_file(self):
+        self.assertIn("examples/dashboard.yaml", self.head())
+
+
 class ReadmeTest(unittest.TestCase):
     README = (ROOT / "README.md").read_text(encoding="utf-8")
 
@@ -321,6 +410,20 @@ class ReadmeTest(unittest.TestCase):
     def halves(self) -> tuple[str, str]:
         english, german = self.README.split("\n## Deutsch\n", 1)
         return english, german
+
+    def test_both_dashboards_in_both_halves(self):
+        """"Dashboard in one minute" links both templates; the German half leads with the German one."""
+        english, german = self.halves()
+        for half, heading in ((english, "## Dashboard in one minute"), (german, "### Dashboard in einer Minute")):
+            section = half.split(f"\n{heading}\n", 1)[1].split("\n#", 1)[0]
+            for name in ("dashboard.yaml", "dashboard.de.yaml"):
+                self.assertIn(f"[`examples/{name}`](examples/{name})", section, f"{heading}: {name}")
+        section = german.split("\n### Dashboard in einer Minute\n", 1)[1]
+        self.assertLess(section.index("examples/dashboard.de.yaml"), section.index("examples/dashboard.yaml"))
+        # the German steps in the words of the German menus, like the head of the German file
+        steps = " ".join(section.split("\n### ", 1)[0].split())
+        for words in GermanDashboardTest.HEAD_WORDS[2:9]:
+            self.assertIn(words, steps, words)
 
     def test_one_button_to_the_marketplace(self):
         """One button for both halves, with the address that opens in 2026.3 (HACS) and in 2026.11 (Marketplace).

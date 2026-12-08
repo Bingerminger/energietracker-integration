@@ -58,7 +58,9 @@ shows **To do** and the **next appointment** at the top, below **one section
 per kind of energy** with balance, consumption this year, forecast and days
 since reading, for heating oil and pellets the fill level and the stock. Only
 cards built into Home Assistant (tile, gauge, history graph, Markdown), nothing
-to install.
+to install. **In German:** [`examples/dashboard.de.yaml`](examples/dashboard.de.yaml),
+the same dashboard with German headings and instructions and the same
+placeholders.
 
 1. **Replace the placeholders:** every entity id in capitals, such as
    `sensor.ELECTRICITY_BALANCE`, stands for one of your sensors. You find yours
@@ -305,23 +307,24 @@ Home-Assistant-Konfiguration entpacken und Home Assistant neu starten.
 
 ### Dashboard in einer Minute
 
-**Ein fertiges Dashboard:** [`examples/dashboard.yaml`](examples/dashboard.yaml)
+**Ein fertiges Dashboard auf Deutsch:** [`examples/dashboard.de.yaml`](examples/dashboard.de.yaml)
 zeigt oben **Zu tun** und den **nächsten Termin**, darunter **je Verbrauchsart
 einen Abschnitt** mit Saldo, Verbrauch seit Jahresbeginn, Prognose und Tagen
 seit Ablesung, bei Heizöl und Pellets mit Füllstand und Bestand. Nur Karten,
 die Home Assistant mitbringt (Kachel, Anzeige, Verlaufsdiagramm, Markdown),
-nichts zu installieren. Die Anleitung steht englisch im Kopf der Datei.
+nichts zu installieren. Die Anleitung steht im Kopf der Datei. Dasselbe
+Dashboard auf Englisch: [`examples/dashboard.yaml`](examples/dashboard.yaml),
+mit denselben Platzhaltern.
 
 1. **Platzhalter ersetzen:** Jede Entitäts-ID in Großbuchstaben, etwa
    `sensor.ELECTRICITY_BALANCE`, steht für einen deiner Sensoren. Deine findest
    du unter **Einstellungen → Geräte & Dienste → Energietracker →** Gerät des
-   Zählers **→** Sensor, dort in dessen Einstellungen (englisch „Entity ID“).
+   Zählers **→** Sensor **→ Einstellungen → Entitäts-ID**.
 2. **Abschnitte löschen,** deren Verbrauchsart du nicht erfasst; für einen
    zweiten Zähler derselben Art den Abschnitt kopieren.
-3. Unter **Einstellungen → Dashboards** ein neues, leeres Dashboard anlegen,
-   es öffnen, bearbeiten und im Menü den Editor für die Rohkonfiguration
-   öffnen (englisch „Raw configuration editor“). Alles durch die Datei
-   ersetzen und speichern.
+3. **Einstellungen → Dashboards → Dashboard hinzufügen → Neues Dashboard von
+   Grund auf.** Öffnen, dann **Dashboard bearbeiten → Dashboard-Menü öffnen →
+   Raw-Konfigurationseditor**, alles durch die Datei ersetzen und speichern.
 
 Die Verlaufsdiagramme füllen sich ab dem Tag, an dem du die Integration
 einrichtest.
