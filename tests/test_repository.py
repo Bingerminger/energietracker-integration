@@ -97,8 +97,9 @@ class TranslationTest(unittest.TestCase):
                 self.assertNotRegex(other[key], r"https?://[\w\[]", f"{lang}: {key}")
 
     def test_keys_used_in_the_code_exist(self):
-        # MeterSensor takes its key from the logic, so every key of ALL_METER_SENSORS counts
-        sensor_keys = set(re.findall(r'_attr_translation_key = "(\w+)"', source("sensor.py"))) | set(logic.ALL_METER_SENSORS)
+        # MeterSensor and PriceSensor take their key from the logic, so every key of ALL_METER_SENSORS and PRICE_SENSORS counts
+        sensor_keys = (set(re.findall(r'_attr_translation_key = "(\w+)"', source("sensor.py"))) | set(logic.ALL_METER_SENSORS)
+                       | set(logic.PRICE_SENSORS))
         for key in sensor_keys:
             self.assertIn(f"entity.sensor.{key}.name", self.EN, key)
         for key in set(re.findall(r'errors\[[^\]]+\] = "(\w+)"', source("config_flow.py"))):
@@ -125,12 +126,24 @@ class TranslationTest(unittest.TestCase):
         self.assertEqual(set(logic.todo_attributes({})), set(sensors["todo_count"]["state_attributes"]))
         self.assertEqual(set(logic.TANK_ATTRIBUTES), set(sensors["tank_stock"]["state_attributes"]))
         self.assertEqual(set(logic.TANK_ATTRIBUTES), set(logic.tank_attributes({})))
+        # Energietracker 3.15.0: the attributes of each price sensor, as logic.price_attributes gives them
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 15, tzinfo=timezone.utc)
+        for utility in ("strom", "gas", "wasser", "pv_einspeisung"):
+            meter = {"utility": utility, "consumption_unit": "kWh", "price": {}}
+            for key in logic.PRICE_SENSORS:
+                if key == "working_price_m3" and utility != "gas" or key == "feed_in_tariff" and utility != "pv_einspeisung":
+                    continue
+                self.assertLessEqual(set(logic.price_attributes(meter, key, now)), set(sensors[key]["state_attributes"]),
+                                     f"{utility} {key}")
+        for key in logic.PRICE_SENSORS:
+            self.assertLessEqual(set(sensors[key]["state_attributes"]), set(logic.PRICE_ATTRIBUTES), key)
 
     def test_no_sensor_name_twice_on_a_device(self):
-        """Names of the sensors of one meter or group differ in every language."""
+        """Names of the sensors of one meter or group differ in every language, the prices included."""
         for lang in LANGUAGES:
             sensors = load(lang)["entity"]["sensor"]
-            names = [sensors[key]["name"] for key in logic.ALL_METER_SENSORS]
+            names = [sensors[key]["name"] for key in logic.ALL_METER_SENSORS + logic.PRICE_SENSORS]
             self.assertEqual(len(names), len(set(names)), lang)
 
 
@@ -301,6 +314,17 @@ class DashboardTest(unittest.TestCase):
             self.assertLessEqual(want, have, f"{prefix}: {want - have}")
             self.assertTrue({"consumption_this_year", "days_since_reading"} <= have, prefix)
 
+    def test_tile_names_fit_side_by_side(self):
+        """Tiles side by side show about 14 characters (Home Assistant 2026.12, four columns, 1440 px wide, seen in
+        the demo house); longer names ended in "…" ("Seit Jahresbeg…", "Nächste 12 M…"). Full-width tiles and gauges
+        have room for more. Since 1.3.0 for the English file too ("Next appointment on", "Generated this year")."""
+        for block in self.body().split("\n          - type: ")[1:]:
+            if not block.startswith("tile") or "columns: full" in block:
+                continue
+            name = re.search(r"\n\s+name: (.+)", block)
+            self.assertIsNotNone(name, block)
+            self.assertLessEqual(len(name.group(1)), 14, name.group(1))
+
     def test_to_do_on_top_with_markdown(self):
         body = self.body()
         first = body.split("\n      - type: grid\n")[1]
@@ -389,17 +413,6 @@ class GermanDashboardTest(DashboardTest):
             self.assertIn(f"heading: {heading}\n", self.sections()[prefix], prefix)
         for english in ("Nothing to do", "No appointment", "Balance", "This year", "Next 12 months"):
             self.assertNotIn(english, self.body())
-
-    def test_tile_names_fit_side_by_side(self):
-        """Tiles side by side show about 14 characters (Home Assistant 2026.12, four columns, 1440 px wide, seen in
-        the demo house); longer German names ended in "…" ("Seit Jahresbeg…", "Nächste 12 M…"). Full-width tiles and
-        gauges have room for more."""
-        for block in self.body().split("\n          - type: ")[1:]:
-            if not block.startswith("tile") or "columns: full" in block:
-                continue
-            name = re.search(r"\n\s+name: (.+)", block)
-            self.assertIsNotNone(name, block)
-            self.assertLessEqual(len(name.group(1)), 14, name.group(1))
 
     def test_instructions_point_to_the_english_file(self):
         self.assertIn("examples/dashboard.yaml", self.head())
@@ -496,7 +509,7 @@ class ReadmeTest(unittest.TestCase):
         english, german = self.README.split("\n## Deutsch\n", 1)
         for half, lang in ((english, "en"), (german, "de")):
             sensors = load(lang)["entity"]["sensor"]
-            for key in logic.ALL_METER_SENSORS:
+            for key in logic.ALL_METER_SENSORS + logic.PRICE_SENSORS:
                 self.assertIn(f"| {sensors[key]['name']} |", half, f"{lang}: {key}")
             for attribute in logic.TANK_ATTRIBUTES:
                 self.assertIn(f"`{attribute}`", half, f"{lang}: {attribute}")

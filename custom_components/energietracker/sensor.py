@@ -2,22 +2,27 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfMass, UnitOfTime, UnitOfVolume
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_call_later, async_track_point_in_utc_time
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from .const import CONF_URL, DOMAIN
 from .coordinator import EnergietrackerConfigEntry, EnergietrackerCoordinator, instance_id
 from .logic import (
+    PRICE_ATTRIBUTES,
+    REFRESH_AFTER_SWITCH,
     all_meters,
     balance_attributes,
+    currency_matches,
     device_name,
     hub_link,
     item_fields,
@@ -26,6 +31,11 @@ from .logic import (
     meter_sensor_keys,
     meter_value,
     parse_date,
+    price_attributes,
+    price_sensor_keys,
+    price_switch_at,
+    price_unit,
+    price_value,
     register_device,
     tank_attributes,
     todo_attributes,
@@ -88,6 +98,8 @@ async def async_setup_entry(
     # Energietracker appears after reloading the integration.
     for meter in all_meters(coordinator.data.summary):
         entities.extend(MeterSensor(coordinator, instance, meter, key, via) for key in meter_sensor_keys(meter))
+        # Energietracker 3.15.0: prices for the energy dashboard
+        entities.extend(PriceSensor(coordinator, instance, meter, key, via) for key in price_sensor_keys(meter))
     async_add_entities(entities)
 
 
@@ -278,3 +290,78 @@ class MeterSensor(EnergietrackerEntity, SensorEntity):
         if not meter:
             return None
         return balance_attributes(meter) if self._key == "balance" else tank_attributes(meter)
+
+
+class PriceSensor(MeterSensor):
+    """Price for the energy dashboard (Energietracker 3.15.0): unit price (feed-in tariff), per m³ for gas, standing
+    charge per day.
+
+    For "Use an entity with current price" and, from the Home Assistant version with fixed costs on, for the standing
+    charge. No device class (a price is no amount of money), state class measurement for a price curve in the
+    statistics, unit in the currency of Energietracker. The value switches to the next change by itself
+    (logic.price_value); a timer only writes the state at that moment and asks for the following change afterwards.
+    Unavailable when Energietracker counts in another currency than Home Assistant (repair issue).
+    """
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _unrecorded_attributes = frozenset(PRICE_ATTRIBUTES)
+
+    def __init__(
+        self, coordinator: EnergietrackerCoordinator, instance: str, meter: dict[str, Any], key: str, via: dict[str, Any]
+    ) -> None:
+        super().__init__(coordinator, instance, meter, key, via)
+        self._attr_device_class = None
+        self._attr_suggested_display_precision = 4
+        self._attr_icon = "mdi:cash-clock" if key == "base_price_day" else "mdi:cash"
+        self._currency = str(coordinator.data.summary.get("currency") or "EUR")
+        self._attr_native_unit_of_measurement = price_unit(meter, key, self._currency)
+        self._unsub_switch: CALLBACK_TYPE | None = None
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._cancel_switch)
+        self._schedule_switch()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._schedule_switch()
+        super()._handle_coordinator_update()
+
+    @callback
+    def _cancel_switch(self) -> None:
+        if self._unsub_switch is not None:
+            self._unsub_switch()
+            self._unsub_switch = None
+
+    @callback
+    def _schedule_switch(self) -> None:
+        self._cancel_switch()
+        meter = self._meter()
+        when = price_switch_at(meter, self._key) if meter else None
+        if when is not None and when > dt_util.utcnow():
+            self._unsub_switch = async_track_point_in_utc_time(self.hass, self._switch, when)
+
+    @callback
+    def _switch(self, _now: datetime) -> None:
+        self._unsub_switch = None
+        self.async_write_ha_state()
+        async_call_later(self.hass, REFRESH_AFTER_SWITCH, self._refresh)
+
+    async def _refresh(self, _now: datetime) -> None:
+        await self.coordinator.async_request_refresh()
+
+    @property
+    def available(self) -> bool:
+        summary = self.coordinator.data.summary
+        return super().available and currency_matches(summary.get("currency"), self.hass.config.currency) \
+            and str(summary.get("currency") or "EUR") == self._currency
+
+    @property
+    def native_value(self) -> float | None:
+        meter = self._meter()
+        return price_value(meter, self._key, dt_util.utcnow()) if meter else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        meter = self._meter()
+        return price_attributes(meter, self._key, dt_util.utcnow()) if meter else None

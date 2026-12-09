@@ -91,7 +91,43 @@
       "tank_level": { "name": "Vulniveau" },
       "payouts_received": { "name": "Al uitbetaald" },
       "payouts_open": { "name": "Nog open" },
-      "payouts_open_at_settle": { "name": "Open bij eindafrekening" }
+      "payouts_open_at_settle": { "name": "Open bij eindafrekening" },
+      "working_price": {
+        "name": "Prijs per eenheid",
+        "state_attributes": {
+          "next_change": { "name": "Volgende wijziging" },
+          "next_value": { "name": "Waarde vanaf dan" },
+          "assumed": { "name": "Contract loopt door (aangenomen)" },
+          "gas_factor": { "name": "Gasfactor (kWh/m³)" },
+          "drinking_water_price": { "name": "Drinkwater" },
+          "wastewater_price": { "name": "Afvalwater" }
+        }
+      },
+      "feed_in_tariff": {
+        "name": "Terugleververgoeding",
+        "state_attributes": {
+          "next_change": { "name": "Volgende wijziging" },
+          "next_value": { "name": "Waarde vanaf dan" },
+          "assumed": { "name": "Contract loopt door (aangenomen)" }
+        }
+      },
+      "working_price_m3": {
+        "name": "Prijs per m³",
+        "state_attributes": {
+          "next_change": { "name": "Volgende wijziging" },
+          "next_value": { "name": "Waarde vanaf dan" },
+          "assumed": { "name": "Contract loopt door (aangenomen)" },
+          "gas_factor": { "name": "Gasfactor (kWh/m³)" }
+        }
+      },
+      "base_price_day": {
+        "name": "Vaste kosten per dag",
+        "state_attributes": {
+          "next_change": { "name": "Volgende wijziging" },
+          "next_value": { "name": "Waarde vanaf dan" },
+          "assumed": { "name": "Contract loopt door (aangenomen)" }
+        }
+      }
     }
   },
   "exceptions": {
@@ -112,6 +148,10 @@
     "app_too_old": {
       "title": "Energietracker is te oud voor de integratie",
       "description": "De Energietracker op {url} draait versie {version}. De integratie heeft versie {minimum} of nieuwer nodig: ze leest de lijst ‘Te doen’, die met 3.9.0 kwam. Tot dan blijven de sensoren niet beschikbaar.\n\nWerk Energietracker bij (Docker-image, app in Home Assistant of bestanden op je webserver). De integratie probeert het zelf opnieuw, en deze melding verdwijnt zodra de update er is."
+    },
+    "currency_mismatch": {
+      "title": "Energietracker rekent in een andere valuta",
+      "description": "Energietracker rekent in {app}, Home Assistant in {ha}. Home Assistant controleert de valuta van een prijs niet, daarom blijven de prijzen van de integratie onbekend. Stel in Energietracker of in Home Assistant (Instellingen → Systeem → Algemeen) dezelfde valuta in. De melding verdwijnt daarna vanzelf."
     }
   }
 }

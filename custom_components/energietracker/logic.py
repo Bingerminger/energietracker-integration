@@ -13,7 +13,7 @@ The integration reads two endpoints:
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timedelta
 import re
 from typing import Any
 import unicodedata
@@ -80,6 +80,27 @@ UTILITY_ICON_SENSORS = ("year_to_date", "forecast_12m")
 
 #: Sensors without a device class get a symbol of their own.
 SENSOR_ICONS = {"tank_level": "mdi:gauge"}
+
+#: Prices for the energy dashboard (Energietracker 3.15.0, ``price`` per meter, ``group_contract.price``): sensor key
+#: → field of the block. The feed-in gets its tariff under a name of its own; the group device only the standing charge.
+PRICE_FIELDS = {
+    "working_price": "working_price",
+    "feed_in_tariff": "working_price",
+    "working_price_m3": "working_price_m3",
+    "base_price_day": "base_price_day",
+}
+PRICE_SENSORS = tuple(PRICE_FIELDS)
+
+#: Attributes of the price sensors (not recorded): the next change, whether the contract runs on as assumed, the gas
+#: factor of the day (gas) and the two parts of the water price (water).
+PRICE_ATTRIBUTES = ("next_change", "next_value", "assumed", "gas_factor", "drinking_water_price", "wastewater_price")
+
+#: The standing charge switches a little before midnight: Home Assistant books fixed costs at the start of the day with
+#: the state the entity has then, so the new value must already stand. A unit price switches exactly at midnight.
+PRICE_LEAD = {"base_price_day": timedelta(seconds=10)}
+
+#: After a switch the integration asks Energietracker for the following change.
+REFRESH_AFTER_SWITCH = timedelta(seconds=90)
 
 #: Fields of a "To do" item that go into state attributes.
 ITEM_FIELDS = ("title", "date", "kind", "severity")
@@ -209,6 +230,9 @@ def group_meters(summary: dict[str, Any]) -> list[dict[str, Any]]:
         }
         if "group_forecast_12m" in meter:
             group["forecast_12m"] = meter.get("group_forecast_12m")
+        # Energietracker 3.15.0: the standing charge per day of the group, once, on the group's device
+        if isinstance(gc.get("price"), dict):
+            group["price"] = gc["price"]
         out.append(group)
     return out
 
@@ -327,6 +351,125 @@ def device_name(meter: dict[str, Any]) -> str:
     if label and name and f" {_comparable(label)}" in f" {_comparable(name)}":
         return name.strip()
     return f"{label} {name or meter.get('meter_id') or ''}".strip()
+
+
+# ── Prices for the energy dashboard (Energietracker 3.15.0) ────────────────
+#
+# Home Assistant prices every change of its own energy sensor with the state the price entity has at that moment, and
+# (from the version with fixed costs on) books a standing charge at the start of each day. Energietracker sends the
+# prices of today and the next change (``next.at``: midnight in its time zone, with offset). The value of a sensor is a
+# function of the data and of the time alone: from ``next.at`` on (the standing charge a little earlier, PRICE_LEAD)
+# it is the value of ``next``, also when the last answer is a few minutes old.
+
+
+def parse_instant(value: Any) -> datetime | None:
+    """``2027-01-01T00:00:00+01:00`` to an aware datetime; without an offset or unreadable ``None``."""
+    if not isinstance(value, str):
+        return None
+    try:
+        when = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return when if when.tzinfo is not None else None
+
+
+def _price(meter: dict[str, Any]) -> dict[str, Any] | None:
+    price = meter.get("price")
+    return price if isinstance(price, dict) else None
+
+
+def _next(price: dict[str, Any]) -> dict[str, Any]:
+    nxt = price.get("next")
+    return nxt if isinstance(nxt, dict) else {}
+
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def price_sensor_keys(meter: dict[str, Any]) -> list[str]:
+    """Which price sensors a meter or a group gets: only for a value Energietracker sends, today or at the next change.
+
+    The unit price on a meter (the feed-in tariff on the feed-in), per m³ only for gas, the standing charge per day
+    where the contract carries one (on the group's device for a group contract, never on its registers). Without
+    ``price`` (Energietracker before 3.15.0, utilities without contracts, tanks) none.
+    """
+    price = _price(meter)
+    if price is None:
+        return []
+    nxt = _next(price)
+    has = lambda field: _number(price.get(field)) is not None or _number(nxt.get(field)) is not None  # noqa: E731
+    keys = []
+    if has("working_price"):
+        keys.append("feed_in_tariff" if meter.get("utility") == "pv_einspeisung" else "working_price")
+    if has("working_price_m3"):
+        keys.append("working_price_m3")
+    if has("base_price_day"):
+        keys.append("base_price_day")
+    return keys
+
+
+def price_switch_at(meter: dict[str, Any], key: str) -> datetime | None:
+    """When the sensor takes the value of ``next``: ``next.at``, the standing charge PRICE_LEAD earlier."""
+    price = _price(meter)
+    at = parse_instant(_next(price).get("at")) if price else None
+    return at - PRICE_LEAD.get(key, timedelta(0)) if at is not None else None
+
+
+def _source(meter: dict[str, Any], key: str, now: datetime) -> tuple[dict[str, Any], bool]:
+    """The block that holds now (today's or ``next``) and whether ``next`` has taken over."""
+    price = _price(meter) or {}
+    switch = price_switch_at(meter, key)
+    if switch is not None and now >= switch:
+        return _next(price), True
+    return price, False
+
+
+def price_value(meter: dict[str, Any], key: str, now: datetime) -> float | None:
+    """Value of a price sensor at ``now`` (aware), ``None`` without a price."""
+    block, _ = _source(meter, key, now)
+    return _number(block.get(PRICE_FIELDS[key]))
+
+
+def price_unit(meter: dict[str, Any], key: str, currency: str) -> str:
+    """``EUR/kWh`` (per unit of consumption), ``EUR/m³`` (gas per m³) or ``EUR/day`` (standing charge).
+
+    Home Assistant takes a price entity whose unit ends in the unit of the energy sensor; a standing charge in the
+    currency or the currency per period of the fixed cost (day). It does not check the currency, so the integration
+    does (currency_matches).
+    """
+    if key == "working_price_m3":
+        return f"{currency}/m³"
+    if key == "base_price_day":
+        return f"{currency}/day"
+    return f"{currency}/{meter.get('consumption_unit') or 'kWh'}"
+
+
+def price_attributes(meter: dict[str, Any], key: str, now: datetime) -> dict[str, Any]:
+    """The next change and its value (only before it), whether the contract runs on as assumed, the gas factor (gas
+    sensors) and the two parts of the water price (water)."""
+    price = _price(meter) or {}
+    block, switched = _source(meter, key, now)
+    nxt = _next(price)
+    field = PRICE_FIELDS[key]
+    out: dict[str, Any] = {
+        "next_change": None if switched else nxt.get("date"),
+        "next_value": None if switched else _number(nxt.get(field)),
+        "assumed": price.get("assumed") if not switched else None,
+    }
+    if meter.get("utility") == "gas" and key != "base_price_day":
+        out["gas_factor"] = _number(block.get("gas_factor"))
+    if meter.get("utility") == "wasser" and key == "working_price":
+        out["drinking_water_price"] = _number(block.get("drinking_water_price"))
+        out["wastewater_price"] = _number(block.get("wastewater_price"))
+    return out
+
+
+def currency_matches(app_currency: Any, ha_currency: Any) -> bool:
+    """Energietracker and Home Assistant count in the same currency (Home Assistant does not check a price's unit)."""
+    return isinstance(app_currency, str) and isinstance(ha_currency, str) and app_currency.strip().upper() == ha_currency.strip().upper()
 
 
 def todo_next(todo: dict[str, Any]) -> dict[str, Any] | None:

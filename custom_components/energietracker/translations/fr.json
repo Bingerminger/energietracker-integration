@@ -91,7 +91,43 @@
       "tank_level": { "name": "Niveau de remplissage" },
       "payouts_received": { "name": "Déjà versé" },
       "payouts_open": { "name": "Reste dû" },
-      "payouts_open_at_settle": { "name": "Reste dû à la régularisation" }
+      "payouts_open_at_settle": { "name": "Reste dû à la régularisation" },
+      "working_price": {
+        "name": "Prix unitaire",
+        "state_attributes": {
+          "next_change": { "name": "Prochain changement" },
+          "next_value": { "name": "Valeur à partir de là" },
+          "assumed": { "name": "Contrat reconduit (supposé)" },
+          "gas_factor": { "name": "Facteur gaz (kWh/m³)" },
+          "drinking_water_price": { "name": "Eau potable" },
+          "wastewater_price": { "name": "Eaux usées" }
+        }
+      },
+      "feed_in_tariff": {
+        "name": "Tarif de rachat",
+        "state_attributes": {
+          "next_change": { "name": "Prochain changement" },
+          "next_value": { "name": "Valeur à partir de là" },
+          "assumed": { "name": "Contrat reconduit (supposé)" }
+        }
+      },
+      "working_price_m3": {
+        "name": "Prix unitaire par m³",
+        "state_attributes": {
+          "next_change": { "name": "Prochain changement" },
+          "next_value": { "name": "Valeur à partir de là" },
+          "assumed": { "name": "Contrat reconduit (supposé)" },
+          "gas_factor": { "name": "Facteur gaz (kWh/m³)" }
+        }
+      },
+      "base_price_day": {
+        "name": "Abonnement par jour",
+        "state_attributes": {
+          "next_change": { "name": "Prochain changement" },
+          "next_value": { "name": "Valeur à partir de là" },
+          "assumed": { "name": "Contrat reconduit (supposé)" }
+        }
+      }
     }
   },
   "exceptions": {
@@ -112,6 +148,10 @@
     "app_too_old": {
       "title": "Energietracker est trop ancien pour l’intégration",
       "description": "L’Energietracker à l’adresse {url} fonctionne en version {version}. L’intégration a besoin de la version {minimum} ou plus récente : elle lit la liste « À faire », apparue avec la 3.9.0. D’ici là, les capteurs restent indisponibles.\n\nMettez Energietracker à jour (image Docker, app dans Home Assistant ou fichiers sur votre serveur web). L’intégration réessaie d’elle-même, et cet avis disparaît dès que la mise à jour est en place."
+    },
+    "currency_mismatch": {
+      "title": "Energietracker compte dans une autre devise",
+      "description": "Energietracker compte en {app}, Home Assistant en {ha}. Home Assistant ne vérifie pas la devise d’un prix ; les prix de l’intégration restent donc indisponibles. Réglez la même devise dans Energietracker ou dans Home Assistant (Paramètres → Système → Général). L’avis disparaît ensuite de lui-même."
     }
   }
 }

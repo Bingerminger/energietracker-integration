@@ -84,7 +84,7 @@ views:
             icon: mdi:calendar-clock
           - type: tile
             entity: sensor.ENERGIETRACKER_NEXT_APPOINTMENT_ON
-            name: Next appointment on
+            name: Appointment on
           - type: markdown
             content: |-
               {% set upcoming = state_attr('sensor.ENERGIETRACKER_TO_DO', 'next_upcoming') %}
@@ -237,7 +237,7 @@ views:
             name: This year
           - type: tile
             entity: sensor.HEATING_OIL_DAYS_SINCE_READING
-            name: Days since reading
+            name: Since reading
 
       # ── Pellets (deliveries: stock and fill level instead of a forecast) ──
       - type: grid
@@ -262,7 +262,7 @@ views:
             name: This year
           - type: tile
             entity: sensor.PELLETS_DAYS_SINCE_READING
-            name: Days since reading
+            name: Since reading
 
       # ── PV feed-in (the balance is the payment you get) ────────────────
       - type: grid
@@ -275,13 +275,13 @@ views:
             name: Balance
           - type: tile
             entity: sensor.PV_FEED_IN_CONSUMPTION_THIS_YEAR
-            name: Fed in this year
+            name: Fed in
           - type: tile
             entity: sensor.PV_FEED_IN_FORECAST_12_MONTHS
             name: Next 12 months
           - type: tile
             entity: sensor.PV_FEED_IN_STILL_OUTSTANDING
-            name: Still outstanding
+            name: Outstanding
           - type: gauge
             entity: sensor.PV_FEED_IN_DAYS_SINCE_READING
             name: Days since reading
@@ -300,7 +300,7 @@ views:
             icon: mdi:solar-power
           - type: tile
             entity: sensor.PV_GENERATION_CONSUMPTION_THIS_YEAR
-            name: Generated this year
+            name: Generated
           - type: tile
             entity: sensor.PV_GENERATION_FORECAST_12_MONTHS
             name: Next 12 months

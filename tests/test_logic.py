@@ -11,7 +11,7 @@ Home Assistant.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 import importlib.util
 from pathlib import Path
 from typing import TypedDict
@@ -594,6 +594,119 @@ class DeviceTest(unittest.TestCase):
         _ = DeviceInfo2026_12.__optional_keys__
         dict(**info)
         self.assertEqual(["DeviceInfo2026_12.__optional_keys__", "keys()", "['identifiers']", "['name']"], REPORTS)
+
+
+# ── Prices for the energy dashboard (Energietracker 3.15.0) ────────────────
+
+BERLIN_WINTER = timezone(timedelta(hours=1))
+
+
+def price_block(**values) -> dict:
+    """A ``price`` block as /api/summary sends it: every key, ``None`` where not given."""
+    keys = ("working_price", "working_price_m3", "gas_factor", "base_price_day", "drinking_water_price", "wastewater_price")
+    nxt = values.pop("next", None)
+    out = {k: values.get(k) for k in keys} | {"contract_id": "c_1", "assumed": values.get("assumed", False), "next": None}
+    if nxt is not None:
+        out["next"] = {k: nxt.get(k) for k in keys} | {"date": nxt["date"], "at": nxt["at"]}
+    return out
+
+
+STROM_PRICE = {"key": "strom.m_s", "utility": "strom", "consumption_unit": "kWh",
+               "price": price_block(working_price=0.305, base_price_day=0.4,
+                                    next={"date": "2027-01-01", "at": "2027-01-01T00:00:00+01:00",
+                                          "working_price": 0.32, "base_price_day": 0.4})}
+GAS_PRICE = {"key": "gas.m_g", "utility": "gas", "consumption_unit": "kWh",
+             "price": price_block(working_price=0.1, working_price_m3=1.0, gas_factor=10.0, base_price_day=0.5,
+                                  next={"date": "2026-12-20", "at": "2026-12-20T00:00:00+01:00", "working_price": 0.1,
+                                        "working_price_m3": 1.064, "gas_factor": 10.64, "base_price_day": 0.5})}
+
+
+class PriceTest(unittest.TestCase):
+    def test_sensors_only_for_values_energietracker_sends(self):
+        self.assertEqual(["working_price", "base_price_day"], logic.price_sensor_keys(STROM_PRICE))
+        self.assertEqual(["working_price", "working_price_m3", "base_price_day"], logic.price_sensor_keys(GAS_PRICE))
+        feed = {"utility": "pv_einspeisung", "price": price_block(working_price=0.0811)}
+        self.assertEqual(["feed_in_tariff"], logic.price_sensor_keys(feed), "the feed-in tariff under its own name")
+        register = {"utility": "strom", "price": price_block(working_price=0.27)}
+        self.assertEqual(["working_price"], logic.price_sensor_keys(register), "a register carries no standing charge")
+        later = {"utility": "strom", "price": price_block(next={"date": "2027-02-01", "at": "2027-02-01T00:00:00+01:00",
+                                                                "working_price": 0.26})}
+        self.assertEqual(["working_price"], logic.price_sensor_keys(later), "a contract that starts later")
+        self.assertEqual([], logic.price_sensor_keys({"utility": "strom", "price": price_block()}), "no contract")
+        self.assertEqual([], logic.price_sensor_keys({"utility": "strom"}), "Energietracker before 3.15.0")
+        self.assertEqual([], logic.price_sensor_keys({"utility": "heizoel", "price": None}))
+        for key in logic.PRICE_SENSORS:
+            self.assertIn(key, logic.PRICE_FIELDS)
+            self.assertNotIn(key, logic.ALL_METER_SENSORS, "a name of its own")
+
+    def test_the_value_switches_exactly_at_midnight_of_energietracker(self):
+        before = datetime(2026, 12, 31, 23, 59, 59, tzinfo=BERLIN_WINTER)
+        midnight = datetime(2027, 1, 1, 0, 0, 0, tzinfo=BERLIN_WINTER)
+        self.assertEqual(0.305, logic.price_value(STROM_PRICE, "working_price", before))
+        self.assertEqual(0.32, logic.price_value(STROM_PRICE, "working_price", midnight))
+        # the same instant in UTC (Home Assistant counts in UTC)
+        self.assertEqual(0.32, logic.price_value(STROM_PRICE, "working_price", datetime(2026, 12, 31, 23, 0, tzinfo=timezone.utc)))
+        self.assertEqual(0.305, logic.price_value(STROM_PRICE, "working_price", datetime(2026, 12, 31, 22, 59, 59, tzinfo=timezone.utc)))
+        self.assertEqual(midnight, logic.price_switch_at(STROM_PRICE, "working_price"))
+
+    def test_the_standing_charge_switches_before_home_assistant_books_it(self):
+        month = {"utility": "strom", "consumption_unit": "kWh",
+                 "price": price_block(base_price_day=0.4, next={"date": "2026-02-01", "at": "2026-02-01T00:00:00+01:00",
+                                                                "base_price_day": 0.442857})}
+        midnight = datetime(2026, 2, 1, tzinfo=BERLIN_WINTER)
+        self.assertEqual(midnight - timedelta(seconds=10), logic.price_switch_at(month, "base_price_day"))
+        self.assertEqual(0.442857, logic.price_value(month, "base_price_day", midnight - timedelta(seconds=5)),
+                         "the new amount stands when the day starts")
+        self.assertEqual(0.4, logic.price_value(month, "base_price_day", midnight - timedelta(seconds=11)))
+
+    def test_without_next_the_value_of_today_stays(self):
+        today = {"utility": "strom", "price": price_block(working_price=0.3)}
+        self.assertIsNone(logic.price_switch_at(today, "working_price"))
+        self.assertEqual(0.3, logic.price_value(today, "working_price", datetime(2030, 1, 1, tzinfo=timezone.utc)))
+        broken = {"utility": "strom", "price": price_block(working_price=0.3) | {"next": {"date": "2027-01-01", "at": "2027-01-01"}}}
+        self.assertIsNone(logic.price_switch_at(broken, "working_price"), "an instant without offset is not used")
+        self.assertEqual(0.3, logic.price_value(broken, "working_price", datetime(2030, 1, 1, tzinfo=timezone.utc)))
+        self.assertIsNone(logic.price_value({"utility": "strom", "price": price_block(working_price=True)}, "working_price",
+                                            datetime(2030, 1, 1, tzinfo=timezone.utc)), "no number")
+
+    def test_units_the_energy_dashboard_accepts(self):
+        self.assertEqual("EUR/kWh", logic.price_unit(STROM_PRICE, "working_price", "EUR"))
+        self.assertEqual("EUR/kWh", logic.price_unit(GAS_PRICE, "working_price", "EUR"), "gas per kWh for a meter in kWh")
+        self.assertEqual("EUR/m³", logic.price_unit(GAS_PRICE, "working_price_m3", "EUR"), "gas per m³ for a meter in m³")
+        self.assertEqual("CHF/m³", logic.price_unit({"consumption_unit": "m³"}, "working_price", "CHF"), "water")
+        self.assertEqual("EUR/day", logic.price_unit(STROM_PRICE, "base_price_day", "EUR"), "fixed costs: currency/period")
+        self.assertEqual("EUR/kWh", logic.price_unit({"utility": "pv_einspeisung", "consumption_unit": "kWh"}, "feed_in_tariff", "EUR"))
+
+    def test_attributes_name_the_next_change_until_it_comes(self):
+        now = datetime(2026, 12, 15, 12, tzinfo=BERLIN_WINTER)
+        attrs = logic.price_attributes(GAS_PRICE, "working_price_m3", now)
+        self.assertEqual({"next_change": "2026-12-20", "next_value": 1.064, "assumed": False, "gas_factor": 10.0}, attrs)
+        after = logic.price_attributes(GAS_PRICE, "working_price_m3", datetime(2026, 12, 20, 1, tzinfo=BERLIN_WINTER))
+        self.assertEqual({"next_change": None, "next_value": None, "assumed": None, "gas_factor": 10.64}, after)
+        self.assertEqual({"next_change": "2027-01-01", "next_value": 0.4, "assumed": False},
+                         logic.price_attributes(STROM_PRICE, "base_price_day", now))
+        water = {"utility": "wasser", "price": price_block(working_price=5.3, drinking_water_price=2.5, wastewater_price=2.8)}
+        self.assertEqual({"next_change": None, "next_value": None, "assumed": False, "drinking_water_price": 2.5,
+                          "wastewater_price": 2.8}, logic.price_attributes(water, "working_price", now))
+        for meter, key in ((GAS_PRICE, "working_price_m3"), (water, "working_price"), (STROM_PRICE, "base_price_day")):
+            self.assertLessEqual(set(logic.price_attributes(meter, key, now)), set(logic.PRICE_ATTRIBUTES))
+
+    def test_the_group_device_gets_the_standing_charge(self):
+        member = {"key": "strom.m_ht", "utility": "strom", "consumption_unit": "kWh", "price": price_block(working_price=0.27),
+                  "group_contract": {"group_id": "g_dt", "name": "Doppeltarif", "contract": {"balance": 1.0},
+                                     "price": price_block(base_price_day=0.3)}}
+        group = logic.group_meters({"meters": [member]})[0]
+        self.assertEqual(["base_price_day"], logic.price_sensor_keys(group))
+        self.assertEqual(["working_price"], logic.price_sensor_keys(member))
+        old = {**member, "group_contract": {k: v for k, v in member["group_contract"].items() if k != "price"}}
+        self.assertNotIn("price", logic.group_meters({"meters": [old]})[0], "Energietracker before 3.15.0")
+
+    def test_currency_check(self):
+        self.assertTrue(logic.currency_matches("EUR", "EUR"))
+        self.assertTrue(logic.currency_matches("eur ", "EUR"))
+        self.assertFalse(logic.currency_matches("CHF", "EUR"))
+        self.assertFalse(logic.currency_matches(None, "EUR"))
+        self.assertFalse(logic.currency_matches("EUR", None))
 
 
 if __name__ == "__main__":

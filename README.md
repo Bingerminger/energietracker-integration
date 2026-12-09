@@ -22,6 +22,10 @@ assistant via MCP. No cloud, no YAML.
 - **When do I read the meter again?** **Days since reading** per meter.
 - **Oil, pellets and solar:** **stock** and **fill level** of the tank, the
   **payouts** of the feed-in.
+- **What does it cost?** The **unit price** of each meter, for gas also **per
+  m³**, the **feed-in tariff** and the **standing charge per day** from your
+  contracts, ready for the costs in the energy dashboard of Home Assistant
+  (Energietracker 3.15.0).
 
 **One device per meter, without a line of YAML.** Needs Energietracker 3.9.0
 or later and Home Assistant 2026.3 or later.
@@ -85,8 +89,10 @@ The history graphs fill up from the day you add the integration.
   3.9 they stay empty. Stock and fill level of a tank, the forecast of a group
   contract and the payouts of the feed-in need **3.13.0**: the sensors appear
   once Energietracker has the update and the integration is reloaded
-  (**Settings → Devices & services → Energietracker → ⋮ → Reload**).
-- Home Assistant **2026.3** or later.
+  (**Settings → Devices & services → Energietracker → ⋮ → Reload**). The
+  prices for the energy dashboard need **3.15.0**, the same way.
+- Home Assistant **2026.3** or later. The standing charge per day counts in
+  the energy dashboard from the Home Assistant version with fixed costs on.
 
 ## Setup
 
@@ -142,6 +148,37 @@ Energietracker 3.13.0 the group also gets:
 The members keep their own **Forecast 12 months**; a sum over the members
 and the group would count the group twice.
 
+### Prices for the energy dashboard
+
+With Energietracker 3.15.0 each meter with a contract gets its prices, in the
+currency of the installation and per unit of consumption, so Home Assistant
+can calculate the costs in its energy dashboard:
+
+| Sensor | Meters | Value |
+|---|---|---|
+| Unit price | with a contract (not the feed-in) | price per kWh (gas, electricity, district heating) or per m³ (water: drinking water plus wastewater), the price of the register on a member of a group contract |
+| Feed-in tariff | feed-in with a contract | what the grid operator pays per kWh |
+| Unit price per m³ | gas | unit price times the gas factor of the day, for a gas meter that counts m³ |
+| Standing charge per day | with a standing charge | the standing charge of the month divided by its days (with capacity and metering price, minus the grid fee reduction of § 14a module 1); for a group contract once, on the group’s device |
+
+The prices switch exactly at midnight (the standing charge a few seconds
+before), also at a price change in the middle of a month. Attributes:
+`next_change` and `next_value` (the next change until it comes), `assumed`
+(the contract runs on after its end), for gas `gas_factor`, for water
+`drinking_water_price` and `wastewater_price`.
+
+In **Settings → Dashboards → Energy**, at the source (electricity from the
+grid, gas, water), choose **Use an entity with current price** and the price
+sensor of the meter. Gas: the sensor whose unit matches your gas meter (kWh or
+m³). Feed-in: the feed-in tariff at the return to the grid. The standing
+charge goes into the fixed costs, from the Home Assistant version with that
+function on. **Limits:** Home Assistant prices from the moment you set it up
+and never changes past costs; a price you enter late in Energietracker counts
+in Home Assistant only from then on. Prices that change within a day
+(time-variable grid fee, § 14a module 3) are not included. Energietracker and
+Home Assistant need the same time zone and the same currency; with another
+currency the prices stay unavailable and a repair notice says so.
+
 ### Payouts of the feed-in
 
 For the feed-in, **Balance** stays the claim for the billing year (positive =
@@ -173,7 +210,7 @@ In a template: `{{ state_attr('sensor.electricity_main_meter_balance', 'projecte
 
 - The meter sensors are evaluations, not meter readings, so they have no
   state class. For the energy dashboard use the meters of Home Assistant
-  itself.
+  itself, with the price sensors of the integration.
 - A new meter in Energietracker appears after reloading the integration. A
   meter deleted in Energietracker can then be deleted on its device page.
 - Every new kind of item in Energietracker’s “To do” list counts without an
@@ -194,6 +231,7 @@ In a template: `{{ state_attr('sensor.electricity_main_meter_balance', 'projecte
 | “Re-authentication required” | sign-in was switched on in Energietracker, or the read key was revoked. Enter a key with scope **Read**. |
 | Repair notice “Energietracker is too old” | the installation runs a version before 3.9.0. Update Energietracker; the integration retries by itself and the notice goes away. |
 | Sensors “unavailable” | Energietracker cannot be reached. The integration asks again at the next update. |
+| Repair notice “Energietracker counts in another currency” | Home Assistant does not check the currency of a price, so the price sensors stay unavailable. Set the same currency in Energietracker or in Home Assistant (Settings → System → General). |
 | Setup: “The answer does not come from Energietracker” | the address leads to another service, or the path is missing (`/energietracker`). |
 
 ## Notifications
@@ -231,6 +269,11 @@ the stable interfaces `GET /api/summary` and `GET /api/todo` of Energietracker,
 which only grow: a new Energietracker release needs no new integration
 release.
 
+- **1.3.0:** prices for the energy dashboard (Energietracker 3.15.0): unit
+  price per meter and register, for gas also per m³, feed-in tariff and
+  standing charge per day, switching exactly at midnight; a repair notice when
+  Energietracker counts in another currency than Home Assistant; shorter tile
+  names in the English dashboard. Existing sensors stay the same.
 - **1.2.0:** consumption and forecast show the icon of the kind of energy
   instead of a lightning bolt everywhere; a device whose meter name already
   contains the kind of energy no longer names it twice (“Gas meter”, not “Gas
@@ -276,6 +319,10 @@ und antwortet deinem KI-Assistenten über MCP. Keine Cloud, kein YAML.
 - **Wann lese ich wieder ab?** **Tage seit Ablesung** je Zähler.
 - **Öl, Pellets und Sonne:** **Bestand** und **Füllstand** des Tanks, die
   **Auszahlungen** der Einspeisung.
+- **Was kostet es?** Der **Arbeitspreis** jedes Zählers, bei Gas auch **je
+  m³**, die **Einspeisevergütung** und der **Grundpreis je Tag** aus deinen
+  Verträgen, fertig für die Kosten im Energie-Dashboard von Home Assistant
+  (Energietracker 3.15.0).
 
 **Ein Gerät je Zähler, ohne eine Zeile YAML.** Braucht den Energietracker
 3.9.0 oder neuer und Home Assistant 2026.3 oder neuer.
@@ -341,8 +388,10 @@ einrichtest.
   Prognose eines Gruppenvertrags und die Auszahlungen der Einspeisung brauchen
   **3.13.0**: Die Sensoren erscheinen, sobald der Energietracker das Update hat
   und die Integration neu geladen ist (**Einstellungen → Geräte & Dienste →
-  Energietracker → ⋮ → Neu laden**).
-- Home Assistant **2026.3** oder neuer.
+  Energietracker → ⋮ → Neu laden**). Die Preise für das Energie-Dashboard
+  brauchen **3.15.0**, ebenso.
+- Home Assistant **2026.3** oder neuer. Der Grundpreis je Tag zählt im
+  Energie-Dashboard ab der Home-Assistant-Version mit Grundpreis-Funktion.
 
 ### Einrichtung
 
@@ -399,6 +448,38 @@ dem Energietracker 3.13.0 bekommt die Gruppe dazu:
 Die Mitglieder behalten ihre eigene **Prognose 12 Monate**; wer über
 Mitglieder und Gruppe summiert, zählt die Gruppe doppelt.
 
+#### Preise für das Energie-Dashboard
+
+Mit dem Energietracker 3.15.0 bekommt jeder Zähler mit Vertrag seine Preise,
+in der Währung der Installation und je Einheit des Verbrauchs, damit Home
+Assistant die Kosten im Energie-Dashboard rechnen kann:
+
+| Sensor | Zähler | Wert |
+|---|---|---|
+| Arbeitspreis | mit Vertrag (nicht die Einspeisung) | Preis je kWh (Gas, Strom, Fernwärme) bzw. je m³ (Wasser: Trinkwasser plus Abwasser), an einem Mitglied eines Gruppenvertrags der Preis des Zählwerks |
+| Einspeisevergütung | Einspeisung mit Vertrag | was der Netzbetreiber je kWh zahlt |
+| Arbeitspreis je m³ | Gas | Arbeitspreis mal Gasfaktor des Tags, für einen Gaszähler, der m³ zählt |
+| Grundpreis je Tag | mit Grundpreis | der Grundpreis des Monats geteilt durch seine Tage (mit Leistungs- und Messpreis, abzüglich der Netzentgelt-Reduzierung nach § 14a Modul 1); bei einem Gruppenvertrag einmal, am Gerät der Gruppe |
+
+Die Preise wechseln genau um Mitternacht (der Grundpreis einige Sekunden
+davor), auch bei einem Preiswechsel mitten im Monat. Attribute: `next_change`
+und `next_value` (der nächste Wechsel, bis er kommt), `assumed` (der Vertrag
+läuft nach seinem Ende weiter), bei Gas `gas_factor`, bei Wasser
+`drinking_water_price` und `wastewater_price`.
+
+Unter **Einstellungen → Dashboards → Energie** an der Quelle (Strom aus dem
+Netz, Gas, Wasser) **Entität mit aktuellem Preis verwenden** wählen und den
+Preis-Sensor des Zählers. Gas: der Sensor, dessen Einheit zu deinem Gaszähler
+passt (kWh oder m³). Einspeisung: die Einspeisevergütung bei der Rückgabe ins
+Netz. Der Grundpreis kommt in die festen Kosten, ab der Home-Assistant-Version
+mit Grundpreis-Funktion. **Grenzen:** Home Assistant rechnet ab der Einrichtung
+und ändert frühere Kosten nie; ein spät im Energietracker eingetragener Preis
+zählt in Home Assistant erst ab dann. Preise, die sich innerhalb eines Tags
+ändern (zeitvariables Netzentgelt, § 14a Modul 3), sind nicht dabei.
+Energietracker und Home Assistant brauchen dieselbe Zeitzone und dieselbe
+Währung; bei einer anderen Währung bleiben die Preise nicht verfügbar, und ein
+Reparaturhinweis sagt es.
+
 #### Auszahlungen der Einspeisung
 
 Bei der Einspeisung bleibt **Saldo** der Anspruch im Abrechnungsjahr (positiv =
@@ -430,7 +511,7 @@ In einer Vorlage: `{{ state_attr('sensor.strom_hauptzahler_saldo', 'projected_en
 
 - Die Zähler-Sensoren sind Auswertungen, keine Zählerstände, deshalb ohne
   Zustandsklasse. Fürs Energie-Dashboard die Zähler aus Home Assistant selbst
-  nehmen.
+  nehmen, mit den Preis-Sensoren der Integration.
 - Ein neuer Zähler im Energietracker erscheint nach dem Neuladen der
   Integration. Ein im Energietracker gelöschter Zähler lässt sich danach auf
   seiner Geräteseite löschen.
@@ -451,6 +532,7 @@ In einer Vorlage: `{{ state_attr('sensor.strom_hauptzahler_saldo', 'projected_en
 | „Erneute Authentifizierung erforderlich“ | im Energietracker wurde die Anmeldung eingeschaltet oder der Lese-Schlüssel widerrufen. Einen Schlüssel mit Bereich **Lesen** eintragen. |
 | Reparaturhinweis „Der Energietracker ist zu alt“ | die Installation läuft mit einer Version vor 3.9.0. Den Energietracker aktualisieren; die Integration versucht es von selbst weiter, der Hinweis verschwindet. |
 | Sensoren „nicht verfügbar“ | der Energietracker ist nicht erreichbar. Die Integration fragt beim nächsten Abruf wieder. |
+| Reparaturhinweis „Energietracker rechnet in einer anderen Währung“ | Home Assistant prüft die Währung eines Preises nicht, deshalb bleiben die Preis-Sensoren nicht verfügbar. Im Energietracker oder in Home Assistant (Einstellungen → System → Allgemein) dieselbe Währung einstellen. |
 | Einrichtung: „Die Antwort kommt nicht vom Energietracker“ | die Adresse führt zu einem anderen Dienst, oder der Pfad fehlt (`/energietracker`). |
 
 ### Benachrichtigungen
@@ -488,6 +570,12 @@ stabilen Schnittstellen `GET /api/summary` und `GET /api/todo` des
 Energietrackers, die nur wachsen: Ein neues Release des Energietrackers braucht
 kein neues Release der Integration.
 
+- **1.3.0:** Preise für das Energie-Dashboard (Energietracker 3.15.0):
+  Arbeitspreis je Zähler und Zählwerk, bei Gas auch je m³, Einspeisevergütung
+  und Grundpreis je Tag, umgeschaltet genau um Mitternacht; ein
+  Reparaturhinweis, wenn der Energietracker in einer anderen Währung rechnet als
+  Home Assistant; kürzere Kachelnamen im englischen Dashboard. Die bisherigen
+  Sensoren bleiben gleich.
 - **1.2.0:** Verbrauch und Prognose zeigen das Symbol der Verbrauchsart statt
   überall eines Blitzes; ein Gerät, dessen Zählername die Verbrauchsart schon
   enthält, nennt sie nicht mehr doppelt („Hauptzähler Gas“, nicht „Gas

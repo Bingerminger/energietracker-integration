@@ -14,7 +14,13 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import EnergietrackerClient
 from .const import CONF_TOKEN, CONF_URL, CONF_VERIFY_SSL, DOMAIN
-from .coordinator import EnergietrackerConfigEntry, EnergietrackerCoordinator, app_too_old_issue_id, instance_id
+from .coordinator import (
+    EnergietrackerConfigEntry,
+    EnergietrackerCoordinator,
+    app_too_old_issue_id,
+    currency_issue_id,
+    instance_id,
+)
 from .logic import all_meters
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
@@ -44,5 +50,6 @@ async def async_remove_config_entry_device(
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: EnergietrackerConfigEntry) -> None:
-    """The repair issue "Energietracker too old" goes with the entry."""
+    """The repair issues "Energietracker too old" and "other currency" go with the entry."""
     ir.async_delete_issue(hass, DOMAIN, app_too_old_issue_id(entry))
+    ir.async_delete_issue(hass, DOMAIN, currency_issue_id(entry))

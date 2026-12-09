@@ -14,7 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import AppTooOld, CannotConnect, EnergietrackerClient, EnergietrackerError, InvalidAuth
 from .const import CONF_URL, DOMAIN, UPDATE_INTERVAL
-from .logic import min_app_version
+from .logic import all_meters, currency_matches, min_app_version, price_sensor_keys
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -32,6 +32,10 @@ type EnergietrackerConfigEntry = ConfigEntry[EnergietrackerCoordinator]
 
 def app_too_old_issue_id(entry: ConfigEntry) -> str:
     return f"app_too_old_{entry.entry_id}"
+
+
+def currency_issue_id(entry: ConfigEntry) -> str:
+    return f"currency_mismatch_{entry.entry_id}"
 
 
 def instance_id(entry: EnergietrackerConfigEntry) -> str:
@@ -90,4 +94,23 @@ class EnergietrackerCoordinator(DataUpdateCoordinator[EnergietrackerData]):
                 translation_placeholders={"detail": str(err) or err.__class__.__name__},
             ) from err
         ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        self._check_currency(summary)
         return EnergietrackerData(summary=summary, todo=todo)
+
+    def _check_currency(self, summary: dict[str, Any]) -> None:
+        """Prices only in the currency of Home Assistant: it does not check the unit of a price entity, a price in
+        another currency would be counted as if it were in its own. Otherwise a repair issue, the prices unavailable."""
+        issue_id = currency_issue_id(self.config_entry)
+        app, ha = summary.get("currency"), self.hass.config.currency
+        if currency_matches(app, ha) or not any(price_sensor_keys(m) for m in all_meters(summary)):
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="currency_mismatch",
+            translation_placeholders={"app": str(app or ""), "ha": str(ha or "")},
+        )

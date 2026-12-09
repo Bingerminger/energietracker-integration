@@ -91,7 +91,43 @@
       "tank_level": { "name": "Füllstand" },
       "payouts_received": { "name": "Bereits ausgezahlt" },
       "payouts_open": { "name": "Noch offen" },
-      "payouts_open_at_settle": { "name": "Offen bei Abrechnung" }
+      "payouts_open_at_settle": { "name": "Offen bei Abrechnung" },
+      "working_price": {
+        "name": "Arbeitspreis",
+        "state_attributes": {
+          "next_change": { "name": "Nächster Wechsel" },
+          "next_value": { "name": "Wert ab dann" },
+          "assumed": { "name": "Vertrag läuft weiter (angenommen)" },
+          "gas_factor": { "name": "Gasfaktor (kWh/m³)" },
+          "drinking_water_price": { "name": "Trinkwasser" },
+          "wastewater_price": { "name": "Abwasser" }
+        }
+      },
+      "feed_in_tariff": {
+        "name": "Einspeisevergütung",
+        "state_attributes": {
+          "next_change": { "name": "Nächster Wechsel" },
+          "next_value": { "name": "Wert ab dann" },
+          "assumed": { "name": "Vertrag läuft weiter (angenommen)" }
+        }
+      },
+      "working_price_m3": {
+        "name": "Arbeitspreis je m³",
+        "state_attributes": {
+          "next_change": { "name": "Nächster Wechsel" },
+          "next_value": { "name": "Wert ab dann" },
+          "assumed": { "name": "Vertrag läuft weiter (angenommen)" },
+          "gas_factor": { "name": "Gasfaktor (kWh/m³)" }
+        }
+      },
+      "base_price_day": {
+        "name": "Grundpreis je Tag",
+        "state_attributes": {
+          "next_change": { "name": "Nächster Wechsel" },
+          "next_value": { "name": "Wert ab dann" },
+          "assumed": { "name": "Vertrag läuft weiter (angenommen)" }
+        }
+      }
     }
   },
   "exceptions": {
@@ -112,6 +148,10 @@
     "app_too_old": {
       "title": "Der Energietracker ist zu alt für die Integration",
       "description": "Der Energietracker unter {url} läuft mit Version {version}. Die Integration braucht Version {minimum} oder neuer: Sie liest die Liste „Zu tun“, die es seit 3.9.0 gibt. Bis dahin bleiben die Sensoren nicht verfügbar.\n\nAktualisiere den Energietracker (Docker-Image, App in Home Assistant oder Dateien auf deinem Webserver). Die Integration versucht es von selbst weiter, und dieser Hinweis verschwindet, sobald das Update da ist."
+    },
+    "currency_mismatch": {
+      "title": "Energietracker rechnet in einer anderen Währung",
+      "description": "Energietracker rechnet in {app}, Home Assistant in {ha}. Home Assistant prüft die Währung eines Preises nicht, deshalb bleiben die Preise der Integration unbekannt. Stell in Energietracker oder in Home Assistant (Einstellungen → System → Allgemein) dieselbe Währung ein. Der Hinweis verschwindet dann von selbst."
     }
   }
 }

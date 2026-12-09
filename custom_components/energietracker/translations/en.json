@@ -91,7 +91,43 @@
       "tank_level": { "name": "Fill level" },
       "payouts_received": { "name": "Already paid out" },
       "payouts_open": { "name": "Still outstanding" },
-      "payouts_open_at_settle": { "name": "Outstanding at settlement" }
+      "payouts_open_at_settle": { "name": "Outstanding at settlement" },
+      "working_price": {
+        "name": "Unit price",
+        "state_attributes": {
+          "next_change": { "name": "Next change" },
+          "next_value": { "name": "Value from then" },
+          "assumed": { "name": "Contract runs on (assumed)" },
+          "gas_factor": { "name": "Gas factor (kWh/m³)" },
+          "drinking_water_price": { "name": "Drinking water" },
+          "wastewater_price": { "name": "Wastewater" }
+        }
+      },
+      "feed_in_tariff": {
+        "name": "Feed-in tariff",
+        "state_attributes": {
+          "next_change": { "name": "Next change" },
+          "next_value": { "name": "Value from then" },
+          "assumed": { "name": "Contract runs on (assumed)" }
+        }
+      },
+      "working_price_m3": {
+        "name": "Unit price per m³",
+        "state_attributes": {
+          "next_change": { "name": "Next change" },
+          "next_value": { "name": "Value from then" },
+          "assumed": { "name": "Contract runs on (assumed)" },
+          "gas_factor": { "name": "Gas factor (kWh/m³)" }
+        }
+      },
+      "base_price_day": {
+        "name": "Standing charge per day",
+        "state_attributes": {
+          "next_change": { "name": "Next change" },
+          "next_value": { "name": "Value from then" },
+          "assumed": { "name": "Contract runs on (assumed)" }
+        }
+      }
     }
   },
   "exceptions": {
@@ -112,6 +148,10 @@
     "app_too_old": {
       "title": "Energietracker is too old for the integration",
       "description": "The Energietracker at {url} runs version {version}. The integration needs version {minimum} or later: it reads the “To do” list, which came with 3.9.0. Until then the sensors stay unavailable.\n\nUpdate Energietracker (Docker image, Home Assistant app or files on your web server). The integration retries by itself, and this notice goes away once the update is in place."
+    },
+    "currency_mismatch": {
+      "title": "Energietracker counts in another currency",
+      "description": "Energietracker counts in {app}, Home Assistant in {ha}. Home Assistant does not check the currency of a price, so the prices of the integration stay unavailable. Set the same currency in Energietracker or in Home Assistant (Settings → System → General). The notice then goes away by itself."
     }
   }
 }

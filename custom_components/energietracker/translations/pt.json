@@ -91,7 +91,43 @@
       "tank_level": { "name": "Nível de enchimento" },
       "payouts_received": { "name": "Já pago" },
       "payouts_open": { "name": "Ainda em falta" },
-      "payouts_open_at_settle": { "name": "Em falta no acerto de contas" }
+      "payouts_open_at_settle": { "name": "Em falta no acerto de contas" },
+      "working_price": {
+        "name": "Preço unitário",
+        "state_attributes": {
+          "next_change": { "name": "Próxima alteração" },
+          "next_value": { "name": "Valor a partir de então" },
+          "assumed": { "name": "Contrato prorrogado (presumido)" },
+          "gas_factor": { "name": "Fator de gás (kWh/m³)" },
+          "drinking_water_price": { "name": "Água potável" },
+          "wastewater_price": { "name": "Águas residuais" }
+        }
+      },
+      "feed_in_tariff": {
+        "name": "Tarifa de injeção",
+        "state_attributes": {
+          "next_change": { "name": "Próxima alteração" },
+          "next_value": { "name": "Valor a partir de então" },
+          "assumed": { "name": "Contrato prorrogado (presumido)" }
+        }
+      },
+      "working_price_m3": {
+        "name": "Preço unitário por m³",
+        "state_attributes": {
+          "next_change": { "name": "Próxima alteração" },
+          "next_value": { "name": "Valor a partir de então" },
+          "assumed": { "name": "Contrato prorrogado (presumido)" },
+          "gas_factor": { "name": "Fator de gás (kWh/m³)" }
+        }
+      },
+      "base_price_day": {
+        "name": "Termo fixo por dia",
+        "state_attributes": {
+          "next_change": { "name": "Próxima alteração" },
+          "next_value": { "name": "Valor a partir de então" },
+          "assumed": { "name": "Contrato prorrogado (presumido)" }
+        }
+      }
     }
   },
   "exceptions": {
@@ -112,6 +148,10 @@
     "app_too_old": {
       "title": "O Energietracker é demasiado antigo para a integração",
       "description": "O Energietracker em {url} está na versão {version}. A integração precisa da versão {minimum} ou posterior: lê a lista «A fazer», que chegou com a 3.9.0. Até lá, os sensores ficam indisponíveis.\n\nAtualize o Energietracker (imagem Docker, app no Home Assistant ou ficheiros no seu servidor web). A integração volta a tentar sozinha e este aviso desaparece assim que a atualização estiver instalada."
+    },
+    "currency_mismatch": {
+      "title": "O Energietracker conta noutra moeda",
+      "description": "O Energietracker conta em {app}, o Home Assistant em {ha}. O Home Assistant não verifica a moeda de um preço, por isso os preços da integração ficam indisponíveis. Defina a mesma moeda no Energietracker ou no Home Assistant (Definições → Sistema → Geral). Depois, o aviso desaparece por si."
     }
   }
 }
