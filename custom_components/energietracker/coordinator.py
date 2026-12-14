@@ -13,7 +13,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import AppTooOld, CannotConnect, EnergietrackerClient, EnergietrackerError, InvalidAuth, NotSupported
-from .const import CONF_URL, DOMAIN, UPDATE_INTERVAL
+from .const import DOMAIN, UPDATE_INTERVAL
 from .logic import all_meters, currency_matches, features_app_version, min_app_version, price_sensor_keys
 
 _LOGGER = logging.getLogger(__name__)
@@ -79,7 +79,8 @@ class EnergietrackerCoordinator(DataUpdateCoordinator[EnergietrackerData]):
         except InvalidAuth as err:
             raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="invalid_auth") from err
         except AppTooOld as err:
-            # A repair issue instead of empty sensors; it goes away with the update of the app.
+            # A repair issue instead of empty sensors; it goes away with the update of the app. No address among the
+            # placeholders: Home Assistant puts the issues of the domain into "Download diagnostics" (1.3.0).
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
@@ -87,11 +88,7 @@ class EnergietrackerCoordinator(DataUpdateCoordinator[EnergietrackerData]):
                 is_fixable=False,
                 severity=ir.IssueSeverity.ERROR,
                 translation_key="app_too_old",
-                translation_placeholders={
-                    "version": err.version,
-                    "minimum": min_app_version(),
-                    "url": str(self.config_entry.data.get(CONF_URL, "")),
-                },
+                translation_placeholders={"version": err.version, "minimum": min_app_version()},
             )
             raise UpdateFailed(
                 translation_domain=DOMAIN,
@@ -125,11 +122,7 @@ class EnergietrackerCoordinator(DataUpdateCoordinator[EnergietrackerData]):
                 is_fixable=False,
                 severity=ir.IssueSeverity.WARNING,
                 translation_key="features_too_old",
-                translation_placeholders={
-                    "version": str(summary.get("app_version") or "?"),
-                    "minimum": features_app_version(),
-                    "url": str(self.config_entry.data.get(CONF_URL, "")),
-                },
+                translation_placeholders={"version": str(summary.get("app_version") or "?"), "minimum": features_app_version()},
             )
             return None
         except InvalidAuth as err:

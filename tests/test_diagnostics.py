@@ -189,6 +189,17 @@ class DiagnosticsSourceTest(unittest.TestCase):
 
     SOURCE = (_INTEGRATION / "diagnostics.py").read_text(encoding="utf-8")
 
+    def test_no_address_in_repair_issues(self):
+        """Home Assistant adds every repair issue of the domain, with its placeholders, to the diagnostics (core
+        components/diagnostics, 2026.3): no issue carries the address."""
+        for name in ("coordinator.py", "todo.py"):
+            source = (_INTEGRATION / name).read_text(encoding="utf-8")
+            self.assertNotIn('"url":', source, name)
+            self.assertNotIn("CONF_URL", source, name)
+        for path in (_INTEGRATION / "translations").glob("*.json"):
+            issues = json.loads(path.read_text(encoding="utf-8"))["issues"]
+            self.assertNotIn("{url}", json.dumps(issues, ensure_ascii=False), path.name)
+
     def test_one_way_out(self):
         self.assertIn("async_get_config_entry_diagnostics", self.SOURCE)
         returns = re.findall(r"^\s*return (\w+)\(", self.SOURCE, re.M)

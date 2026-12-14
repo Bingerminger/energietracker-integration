@@ -20,7 +20,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api import CannotConnect, EnergietrackerError, InvalidAuth, ReadOnlyKey, Refused
-from .const import CONF_URL, DOMAIN
+from .const import DOMAIN
 from .coordinator import EnergietrackerConfigEntry, EnergietrackerCoordinator, instance_id, read_only_key_issue_id
 from .logic import TODO_LISTS, find_todo_item, refused_key, todo_list_items
 from .sensor import EnergietrackerEntity
@@ -45,7 +45,13 @@ class EnergietrackerTodoList(EnergietrackerEntity, TodoListEntity):
         self._attr_translation_key = key
         self._attr_unique_id = f"{instance}_{key}"
         self._attr_device_info = self._installation()
-        self._attr_supported_features = TodoListEntityFeature.UPDATE_TODO_ITEM if TODO_LISTS[key] else TodoListEntityFeature(0)
+        # The checkbox of Home Assistant's card sends the whole item back (`todo.update_item` with rename, status,
+        # description and due_date; frontend 2026.3 and 2026.12). Without the two field features core refuses that call
+        # before async_update_todo_item runs; a change of these fields is refused there (todo_read_only).
+        self._attr_supported_features = (
+            TodoListEntityFeature.UPDATE_TODO_ITEM | TodoListEntityFeature.SET_DUE_DATE_ON_ITEM | TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM
+            if TODO_LISTS[key] else TodoListEntityFeature(0)
+        )
 
     @property
     def available(self) -> bool:
@@ -80,7 +86,6 @@ class EnergietrackerTodoList(EnergietrackerEntity, TodoListEntity):
                 is_fixable=False,
                 severity=ir.IssueSeverity.WARNING,
                 translation_key="read_only_key",
-                translation_placeholders={"url": str(entry.data.get(CONF_URL, ""))},
             )
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="read_only_key") from err
         except Refused as err:

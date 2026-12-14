@@ -190,7 +190,7 @@
   "issues": {
     "app_too_old": {
       "title": "Energietracker es demasiado antiguo para la integración",
-      "description": "El Energietracker en {url} funciona con la versión {version}. La integración necesita la versión {minimum} o posterior: lee la lista «Pendiente», que llegó con la 3.9.0. Hasta entonces los sensores no están disponibles.\n\nActualiza Energietracker (imagen Docker, app en Home Assistant o archivos en tu servidor web). La integración lo vuelve a intentar sola y este aviso desaparece en cuanto la actualización está instalada."
+      "description": "El Energietracker funciona con la versión {version}. La integración necesita la versión {minimum} o posterior: lee la lista «Pendiente», que llegó con la 3.9.0. Hasta entonces los sensores no están disponibles.\n\nActualiza Energietracker (imagen Docker, app en Home Assistant o archivos en tu servidor web). La integración lo vuelve a intentar sola y este aviso desaparece en cuanto la actualización está instalada."
     },
     "currency_mismatch": {
       "title": "Energietracker cuenta en otra moneda",
@@ -198,11 +198,11 @@
     },
     "features_too_old": {
       "title": "Energietracker es demasiado antiguo para calendarios y listas de tareas",
-      "description": "El Energietracker en {url} funciona con la versión {version}. Los calendarios y las listas de tareas necesitan la versión {minimum} o posterior. Los sensores siguen funcionando.\n\nActualiza Energietracker (imagen Docker, app en Home Assistant o archivos en tu servidor web). La integración vuelve a comprobarlo por sí sola, y este aviso desaparece en cuanto la actualización esté instalada."
+      "description": "El Energietracker funciona con la versión {version}. Los calendarios y las listas de tareas necesitan la versión {minimum} o posterior. Los sensores siguen funcionando.\n\nActualiza Energietracker (imagen Docker, app en Home Assistant o archivos en tu servidor web). La integración vuelve a comprobarlo por sí sola, y este aviso desaparece en cuanto la actualización esté instalada."
     },
     "read_only_key": {
       "title": "La clave para Energietracker solo permite leer",
-      "description": "Para marcar un punto de «Pendiente» hace falta una clave con ámbito «Lectura y marcar» (o «Gestión»). La clave para {url} solo permite leer, por eso el punto sigue abierto.\n\n1. En Energietracker, crea en Conexiones → Claves → Claves de API para scripts una clave con ámbito «Lectura y marcar».\n2. En Home Assistant, abre Configuración → Dispositivos y servicios → Energietracker → ⋮ → Reconfigurar e introduce la nueva clave.\n\nEste aviso desaparece en cuanto se haya cambiado la clave."
+      "description": "Para marcar un punto de «Pendiente» hace falta una clave con ámbito «Lectura y marcar» (o «Gestión»). La clave configurada solo permite leer, por eso el punto sigue abierto.\n\n1. En Energietracker, crea en Conexiones → Claves → Claves de API para scripts una clave con ámbito «Lectura y marcar».\n2. En Home Assistant, abre Configuración → Dispositivos y servicios → Energietracker → ⋮ → Reconfigurar e introduce la nueva clave.\n\nEste aviso desaparece en cuanto se haya cambiado la clave."
     }
   }
 }

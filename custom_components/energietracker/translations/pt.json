@@ -190,7 +190,7 @@
   "issues": {
     "app_too_old": {
       "title": "O Energietracker é demasiado antigo para a integração",
-      "description": "O Energietracker em {url} está na versão {version}. A integração precisa da versão {minimum} ou posterior: lê a lista «A fazer», que chegou com a 3.9.0. Até lá, os sensores ficam indisponíveis.\n\nAtualize o Energietracker (imagem Docker, app no Home Assistant ou ficheiros no seu servidor web). A integração volta a tentar sozinha e este aviso desaparece assim que a atualização estiver instalada."
+      "description": "O Energietracker está na versão {version}. A integração precisa da versão {minimum} ou posterior: lê a lista «A fazer», que chegou com a 3.9.0. Até lá, os sensores ficam indisponíveis.\n\nAtualize o Energietracker (imagem Docker, app no Home Assistant ou ficheiros no seu servidor web). A integração volta a tentar sozinha e este aviso desaparece assim que a atualização estiver instalada."
     },
     "currency_mismatch": {
       "title": "O Energietracker conta noutra moeda",
@@ -198,11 +198,11 @@
     },
     "features_too_old": {
       "title": "O Energietracker é demasiado antigo para calendários e listas de tarefas",
-      "description": "O Energietracker em {url} funciona com a versão {version}. Os calendários e as listas de tarefas precisam da versão {minimum} ou posterior. Os sensores continuam a funcionar.\n\nAtualize o Energietracker (imagem Docker, app no Home Assistant ou ficheiros no seu servidor web). A integração volta a verificar por si, e este aviso desaparece assim que a atualização estiver instalada."
+      "description": "O Energietracker funciona com a versão {version}. Os calendários e as listas de tarefas precisam da versão {minimum} ou posterior. Os sensores continuam a funcionar.\n\nAtualize o Energietracker (imagem Docker, app no Home Assistant ou ficheiros no seu servidor web). A integração volta a verificar por si, e este aviso desaparece assim que a atualização estiver instalada."
     },
     "read_only_key": {
       "title": "A chave para o Energietracker só permite ler",
-      "description": "Para marcar um ponto de «A fazer» é preciso uma chave com âmbito «Leitura e marcar» (ou «Gestão»). A chave para {url} só permite ler, por isso o ponto fica aberto.\n\n1. No Energietracker, crie em Ligações → Chaves → Chaves de API para scripts uma chave com âmbito «Leitura e marcar».\n2. No Home Assistant, abra Configuração → Dispositivos e serviços → Energietracker → ⋮ → Reconfigurar e introduza a nova chave.\n\nEste aviso desaparece assim que a chave for alterada."
+      "description": "Para marcar um ponto de «A fazer» é preciso uma chave com âmbito «Leitura e marcar» (ou «Gestão»). A chave configurada só permite ler, por isso o ponto fica aberto.\n\n1. No Energietracker, crie em Ligações → Chaves → Chaves de API para scripts uma chave com âmbito «Leitura e marcar».\n2. No Home Assistant, abra Configuração → Dispositivos e serviços → Energietracker → ⋮ → Reconfigurar e introduza a nova chave.\n\nEste aviso desaparece assim que a chave for alterada."
     }
   }
 }

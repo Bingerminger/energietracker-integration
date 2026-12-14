@@ -190,7 +190,7 @@
   "issues": {
     "app_too_old": {
       "title": "Energietracker est trop ancien pour l’intégration",
-      "description": "L’Energietracker à l’adresse {url} fonctionne en version {version}. L’intégration a besoin de la version {minimum} ou plus récente : elle lit la liste « À faire », apparue avec la 3.9.0. D’ici là, les capteurs restent indisponibles.\n\nMettez Energietracker à jour (image Docker, app dans Home Assistant ou fichiers sur votre serveur web). L’intégration réessaie d’elle-même, et cet avis disparaît dès que la mise à jour est en place."
+      "description": "Energietracker fonctionne en version {version}. L’intégration a besoin de la version {minimum} ou plus récente : elle lit la liste « À faire », apparue avec la 3.9.0. D’ici là, les capteurs restent indisponibles.\n\nMettez Energietracker à jour (image Docker, app dans Home Assistant ou fichiers sur votre serveur web). L’intégration réessaie d’elle-même, et cet avis disparaît dès que la mise à jour est en place."
     },
     "currency_mismatch": {
       "title": "Energietracker compte dans une autre devise",
@@ -198,11 +198,11 @@
     },
     "features_too_old": {
       "title": "Energietracker est trop ancien pour les calendriers et les listes de tâches",
-      "description": "L’Energietracker à l’adresse {url} fonctionne en version {version}. Les calendriers et les listes de tâches nécessitent la version {minimum} ou plus récente. Les capteurs continuent de fonctionner.\n\nMettez Energietracker à jour (image Docker, app dans Home Assistant ou fichiers sur votre serveur web). L’intégration vérifie de nouveau d’elle-même, et cet avis disparaît dès que la mise à jour est en place."
+      "description": "Energietracker fonctionne en version {version}. Les calendriers et les listes de tâches nécessitent la version {minimum} ou plus récente. Les capteurs continuent de fonctionner.\n\nMettez Energietracker à jour (image Docker, app dans Home Assistant ou fichiers sur votre serveur web). L’intégration vérifie de nouveau d’elle-même, et cet avis disparaît dès que la mise à jour est en place."
     },
     "read_only_key": {
       "title": "La clé pour Energietracker ne permet que la lecture",
-      "description": "Pour cocher un élément de « À faire », il faut une clé de portée « Lecture et cocher » (ou « Gestion »). La clé pour {url} ne permet que la lecture, l’élément reste donc ouvert.\n\n1. Dans Energietracker, créez sous Connexions → Clés → Clés d’API pour les scripts une clé de portée « Lecture et cocher ».\n2. Dans Home Assistant, ouvrez Paramètres → Appareils et services → Energietracker → ⋮ → Reconfigurer et saisissez la nouvelle clé.\n\nCet avis disparaît dès que la clé a été changée."
+      "description": "Pour cocher un élément de « À faire », il faut une clé de portée « Lecture et cocher » (ou « Gestion »). La clé configurée ne permet que la lecture, l’élément reste donc ouvert.\n\n1. Dans Energietracker, créez sous Connexions → Clés → Clés d’API pour les scripts une clé de portée « Lecture et cocher ».\n2. Dans Home Assistant, ouvrez Paramètres → Appareils et services → Energietracker → ⋮ → Reconfigurer et saisissez la nouvelle clé.\n\nCet avis disparaît dès que la clé a été changée."
     }
   }
 }

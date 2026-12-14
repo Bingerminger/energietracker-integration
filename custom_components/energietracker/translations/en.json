@@ -190,7 +190,7 @@
   "issues": {
     "app_too_old": {
       "title": "Energietracker is too old for the integration",
-      "description": "The Energietracker at {url} runs version {version}. The integration needs version {minimum} or later: it reads the “To do” list, which came with 3.9.0. Until then the sensors stay unavailable.\n\nUpdate Energietracker (Docker image, Home Assistant app or files on your web server). The integration retries by itself, and this notice goes away once the update is in place."
+      "description": "Energietracker runs version {version}. The integration needs version {minimum} or later: it reads the “To do” list, which came with 3.9.0. Until then the sensors stay unavailable.\n\nUpdate Energietracker (Docker image, Home Assistant app or files on your web server). The integration retries by itself, and this notice goes away once the update is in place."
     },
     "currency_mismatch": {
       "title": "Energietracker counts in another currency",
@@ -198,11 +198,11 @@
     },
     "features_too_old": {
       "title": "Energietracker is too old for calendars and to-do lists",
-      "description": "The Energietracker at {url} runs version {version}. Calendars and to-do lists need version {minimum} or later. The sensors keep working.\n\nUpdate Energietracker (Docker image, Home Assistant app or files on your web server). The integration checks again by itself, and this notice goes away once the update is in place."
+      "description": "Energietracker runs version {version}. Calendars and to-do lists need version {minimum} or later. The sensors keep working.\n\nUpdate Energietracker (Docker image, Home Assistant app or files on your web server). The integration checks again by itself, and this notice goes away once the update is in place."
     },
     "read_only_key": {
       "title": "The key for Energietracker may only read",
-      "description": "Ticking off an item of “To do” needs a key with scope “Read and tick off” (or “Manage”). The key for {url} may only read, so the item stays open.\n\n1. In Energietracker, create a key under Connections → Keys → API keys for scripts with scope “Read and tick off”.\n2. In Home Assistant, open Settings → Devices & services → Energietracker → ⋮ → Reconfigure and enter the new key.\n\nThis notice goes away once the key has been changed."
+      "description": "Ticking off an item of “To do” needs a key with scope “Read and tick off” (or “Manage”). The key that is set up may only read, so the item stays open.\n\n1. In Energietracker, create a key under Connections → Keys → API keys for scripts with scope “Read and tick off”.\n2. In Home Assistant, open Settings → Devices & services → Energietracker → ⋮ → Reconfigure and enter the new key.\n\nThis notice goes away once the key has been changed."
     }
   }
 }

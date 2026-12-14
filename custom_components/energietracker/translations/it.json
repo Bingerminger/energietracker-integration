@@ -190,7 +190,7 @@
   "issues": {
     "app_too_old": {
       "title": "Energietracker è troppo vecchio per l’integrazione",
-      "description": "L’Energietracker all’indirizzo {url} usa la versione {version}. L’integrazione richiede la versione {minimum} o successiva: legge l’elenco «Da fare», arrivato con la 3.9.0. Fino ad allora i sensori restano non disponibili.\n\nAggiorna Energietracker (immagine Docker, app in Home Assistant o file sul tuo server web). L’integrazione riprova da sola e questo avviso scompare appena l’aggiornamento è installato."
+      "description": "Energietracker usa la versione {version}. L’integrazione richiede la versione {minimum} o successiva: legge l’elenco «Da fare», arrivato con la 3.9.0. Fino ad allora i sensori restano non disponibili.\n\nAggiorna Energietracker (immagine Docker, app in Home Assistant o file sul tuo server web). L’integrazione riprova da sola e questo avviso scompare appena l’aggiornamento è installato."
     },
     "currency_mismatch": {
       "title": "Energietracker conta in un’altra valuta",
@@ -198,11 +198,11 @@
     },
     "features_too_old": {
       "title": "Energietracker è troppo vecchio per calendari ed elenchi di cose da fare",
-      "description": "L’Energietracker all’indirizzo {url} usa la versione {version}. Calendari ed elenchi di cose da fare richiedono la versione {minimum} o successiva. I sensori continuano a funzionare.\n\nAggiorna Energietracker (immagine Docker, app in Home Assistant o file sul tuo server web). L’integrazione ricontrolla da sola, e questo avviso scompare non appena l’aggiornamento è attivo."
+      "description": "Energietracker usa la versione {version}. Calendari ed elenchi di cose da fare richiedono la versione {minimum} o successiva. I sensori continuano a funzionare.\n\nAggiorna Energietracker (immagine Docker, app in Home Assistant o file sul tuo server web). L’integrazione ricontrolla da sola, e questo avviso scompare non appena l’aggiornamento è attivo."
     },
     "read_only_key": {
       "title": "La chiave per Energietracker consente solo la lettura",
-      "description": "Per spuntare una voce di «Da fare» serve una chiave con ambito «Lettura e spunta» (o «Gestione»). La chiave per {url} consente solo la lettura, quindi la voce resta aperta.\n\n1. In Energietracker crea in Connessioni → Chiavi → Chiavi API per script una chiave con ambito «Lettura e spunta».\n2. In Home Assistant apri Impostazioni → Dispositivi e servizi → Energietracker → ⋮ → Riconfigura e inserisci la nuova chiave.\n\nQuesto avviso scompare non appena la chiave è stata cambiata."
+      "description": "Per spuntare una voce di «Da fare» serve una chiave con ambito «Lettura e spunta» (o «Gestione»). La chiave configurata consente solo la lettura, quindi la voce resta aperta.\n\n1. In Energietracker crea in Connessioni → Chiavi → Chiavi API per script una chiave con ambito «Lettura e spunta».\n2. In Home Assistant apri Impostazioni → Dispositivi e servizi → Energietracker → ⋮ → Riconfigura e inserisci la nuova chiave.\n\nQuesto avviso scompare non appena la chiave è stata cambiata."
     }
   }
 }

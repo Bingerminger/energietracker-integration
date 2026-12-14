@@ -190,7 +190,7 @@
   "issues": {
     "app_too_old": {
       "title": "Der Energietracker ist zu alt für die Integration",
-      "description": "Der Energietracker unter {url} läuft mit Version {version}. Die Integration braucht Version {minimum} oder neuer: Sie liest die Liste „Zu tun“, die es seit 3.9.0 gibt. Bis dahin bleiben die Sensoren nicht verfügbar.\n\nAktualisiere den Energietracker (Docker-Image, App in Home Assistant oder Dateien auf deinem Webserver). Die Integration versucht es von selbst weiter, und dieser Hinweis verschwindet, sobald das Update da ist."
+      "description": "Der Energietracker läuft mit Version {version}. Die Integration braucht Version {minimum} oder neuer: Sie liest die Liste „Zu tun“, die es seit 3.9.0 gibt. Bis dahin bleiben die Sensoren nicht verfügbar.\n\nAktualisiere den Energietracker (Docker-Image, App in Home Assistant oder Dateien auf deinem Webserver). Die Integration versucht es von selbst weiter, und dieser Hinweis verschwindet, sobald das Update da ist."
     },
     "currency_mismatch": {
       "title": "Energietracker rechnet in einer anderen Währung",
@@ -198,11 +198,11 @@
     },
     "features_too_old": {
       "title": "Der Energietracker ist zu alt für Kalender und Aufgabenlisten",
-      "description": "Der Energietracker unter {url} läuft mit Version {version}. Kalender und Aufgabenlisten brauchen Version {minimum} oder neuer. Die Sensoren laufen weiter.\n\nAktualisiere den Energietracker (Docker-Image, App in Home Assistant oder Dateien auf deinem Webserver). Die Integration prüft es von selbst wieder, und dieser Hinweis verschwindet, sobald das Update da ist."
+      "description": "Der Energietracker läuft mit Version {version}. Kalender und Aufgabenlisten brauchen Version {minimum} oder neuer. Die Sensoren laufen weiter.\n\nAktualisiere den Energietracker (Docker-Image, App in Home Assistant oder Dateien auf deinem Webserver). Die Integration prüft es von selbst wieder, und dieser Hinweis verschwindet, sobald das Update da ist."
     },
     "read_only_key": {
       "title": "Der Schlüssel für den Energietracker darf nur lesen",
-      "description": "Zum Abhaken eines Punkts aus „Zu tun“ braucht es einen Schlüssel mit Bereich „Lesen und abhaken“ (oder „Verwalten“). Der Schlüssel für {url} darf nur lesen, der Punkt bleibt deshalb offen.\n\n1. Leg im Energietracker unter Verbindungen → Schlüssel → API-Schlüssel für Skripte einen Schlüssel mit Bereich „Lesen und abhaken“ an.\n2. Öffne in Home Assistant Einstellungen → Geräte & Dienste → Energietracker → ⋮ → Neu konfigurieren und trag den neuen Schlüssel ein.\n\nDer Hinweis verschwindet, sobald der Schlüssel geändert ist."
+      "description": "Zum Abhaken eines Punkts aus „Zu tun“ braucht es einen Schlüssel mit Bereich „Lesen und abhaken“ (oder „Verwalten“). Der eingetragene Schlüssel darf nur lesen, der Punkt bleibt deshalb offen.\n\n1. Leg im Energietracker unter Verbindungen → Schlüssel → API-Schlüssel für Skripte einen Schlüssel mit Bereich „Lesen und abhaken“ an.\n2. Öffne in Home Assistant Einstellungen → Geräte & Dienste → Energietracker → ⋮ → Neu konfigurieren und trag den neuen Schlüssel ein.\n\nDer Hinweis verschwindet, sobald der Schlüssel geändert ist."
     }
   }
 }

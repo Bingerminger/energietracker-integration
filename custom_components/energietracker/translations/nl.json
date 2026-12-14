@@ -190,7 +190,7 @@
   "issues": {
     "app_too_old": {
       "title": "Energietracker is te oud voor de integratie",
-      "description": "De Energietracker op {url} draait versie {version}. De integratie heeft versie {minimum} of nieuwer nodig: ze leest de lijst ‘Te doen’, die met 3.9.0 kwam. Tot dan blijven de sensoren niet beschikbaar.\n\nWerk Energietracker bij (Docker-image, app in Home Assistant of bestanden op je webserver). De integratie probeert het zelf opnieuw, en deze melding verdwijnt zodra de update er is."
+      "description": "Energietracker draait versie {version}. De integratie heeft versie {minimum} of nieuwer nodig: ze leest de lijst ‘Te doen’, die met 3.9.0 kwam. Tot dan blijven de sensoren niet beschikbaar.\n\nWerk Energietracker bij (Docker-image, app in Home Assistant of bestanden op je webserver). De integratie probeert het zelf opnieuw, en deze melding verdwijnt zodra de update er is."
     },
     "currency_mismatch": {
       "title": "Energietracker rekent in een andere valuta",
@@ -198,11 +198,11 @@
     },
     "features_too_old": {
       "title": "Energietracker is te oud voor kalenders en takenlijsten",
-      "description": "De Energietracker op {url} draait versie {version}. Kalenders en takenlijsten hebben versie {minimum} of nieuwer nodig. De sensoren blijven werken.\n\nWerk Energietracker bij (Docker-image, app in Home Assistant of bestanden op je webserver). De integratie controleert het vanzelf opnieuw, en deze melding verdwijnt zodra de update er is."
+      "description": "Energietracker draait versie {version}. Kalenders en takenlijsten hebben versie {minimum} of nieuwer nodig. De sensoren blijven werken.\n\nWerk Energietracker bij (Docker-image, app in Home Assistant of bestanden op je webserver). De integratie controleert het vanzelf opnieuw, en deze melding verdwijnt zodra de update er is."
     },
     "read_only_key": {
       "title": "De sleutel voor Energietracker mag alleen lezen",
-      "description": "Voor het afvinken van een punt uit ‘Te doen’ is een sleutel met bereik ‘Lezen en afvinken’ (of ‘Beheren’) nodig. De sleutel voor {url} mag alleen lezen, daarom blijft het punt open.\n\n1. Maak in Energietracker onder Verbindingen → Sleutels → API-sleutels voor scripts een sleutel met bereik ‘Lezen en afvinken’ aan.\n2. Open in Home Assistant Instellingen → Apparaten en diensten → Energietracker → ⋮ → Herconfigureer en vul de nieuwe sleutel in.\n\nDeze melding verdwijnt zodra de sleutel is gewijzigd."
+      "description": "Voor het afvinken van een punt uit ‘Te doen’ is een sleutel met bereik ‘Lezen en afvinken’ (of ‘Beheren’) nodig. De ingestelde sleutel mag alleen lezen, daarom blijft het punt open.\n\n1. Maak in Energietracker onder Verbindingen → Sleutels → API-sleutels voor scripts een sleutel met bereik ‘Lezen en afvinken’ aan.\n2. Open in Home Assistant Instellingen → Apparaten en diensten → Energietracker → ⋮ → Herconfigureer en vul de nieuwe sleutel in.\n\nDeze melding verdwijnt zodra de sleutel is gewijzigd."
     }
   }
 }

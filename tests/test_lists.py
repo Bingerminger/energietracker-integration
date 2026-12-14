@@ -148,9 +148,15 @@ class ListSourceTest(unittest.TestCase):
 
     def test_only_the_list_to_do_can_be_ticked_off(self):
         todo = self.source("todo.py")
-        self.assertIn("TodoListEntityFeature.UPDATE_TODO_ITEM if TODO_LISTS[key] else TodoListEntityFeature(0)", todo)
-        for feature in ("CREATE_TODO_ITEM", "DELETE_TODO_ITEM", "MOVE_TODO_ITEM", "SET_DUE_DATE", "SET_DESCRIPTION"):
+        # the card sends description and due date along when ticking (frontend 2026.3 and 2026.12): both field features
+        # on "To do", none on "Notices"
+        self.assertIn("TodoListEntityFeature.UPDATE_TODO_ITEM | TodoListEntityFeature.SET_DUE_DATE_ON_ITEM | "
+                      "TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM\n            if TODO_LISTS[key] else TodoListEntityFeature(0)", todo)
+        for feature in ("CREATE_TODO_ITEM", "DELETE_TODO_ITEM", "MOVE_TODO_ITEM", "SET_DUE_DATETIME"):
             self.assertNotIn(feature, todo, feature)
+        # a change of due date or description is refused, only the status may change
+        self.assertIn('item.due != current["due"]', todo)
+        self.assertIn('(item.description or None) != current["description"]', todo)
         self.assertIn("todo_done(current[\"event_uid\"], current[\"uid\"])", todo)
 
     def test_readme_names_them_in_both_halves(self):
