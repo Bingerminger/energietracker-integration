@@ -153,6 +153,18 @@ class ListSourceTest(unittest.TestCase):
             self.assertNotIn(feature, todo, feature)
         self.assertIn("todo_done(current[\"event_uid\"], current[\"uid\"])", todo)
 
+    def test_readme_names_them_in_both_halves(self):
+        """The README names calendars and lists in the words of the translations, the English half in English."""
+        readme = (_INTEGRATION.parents[1] / "README.md").read_text(encoding="utf-8")
+        en_half, de_half = readme.split("\n## Deutsch\n", 1)
+        de = json.loads((_INTEGRATION / "translations" / "de.json").read_text(encoding="utf-8"))
+        for half, lang in ((en_half, self.EN), (de_half, de)):
+            for platform, keys in (("calendar", logic.CALENDARS), ("todo", logic.TODO_LISTS)):
+                for key in keys:
+                    self.assertIn(f"**{lang['entity'][platform][key]['name']}**", half, f"{platform}.{key}")
+            self.assertIn("`<text>`", half)
+            self.assertIn("POST /api/todo/done", half)
+
     def test_reconfigure_has_its_texts(self):
         step = self.EN["config"]["step"]["reconfigure"]
         self.assertEqual({"token", "verify_ssl"}, set(step["data"]))

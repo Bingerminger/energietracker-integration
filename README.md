@@ -90,7 +90,9 @@ The history graphs fill up from the day you add the integration.
   contract and the payouts of the feed-in need **3.13.0**: the sensors appear
   once Energietracker has the update and the integration is reloaded
   (**Settings → Devices & services → Energietracker → ⋮ → Reload**). The
-  prices for the energy dashboard need **3.15.0**, the same way.
+  prices for the energy dashboard need **3.15.0**, the same way. Calendars and
+  to-do lists need **3.15.0** too; with an older Energietracker they stay
+  unavailable and a repair notice says so, the sensors keep working.
 - Home Assistant **2026.3** or later. The standing charge per day counts in
   the energy dashboard from the Home Assistant version with fixed costs on.
 
@@ -99,7 +101,7 @@ The history graphs fill up from the day you add the integration.
 | Field | What to enter |
 |---|---|
 | Address | where you open Energietracker, for example `http://nas.local:8080` or `http://nas.local/energietracker`. For the Energietracker app in Home Assistant, Energietracker shows the address under **Connections → Home Assistant** (up to 3.11: Settings → Integrations). |
-| Read key | only when sign-in is switched on in Energietracker: **Connections → Keys → API keys for scripts**, scope **Read** (`etk_…`; up to 3.11 under Settings → Access). A pasted `Bearer ` is removed. |
+| Key | only when sign-in is switched on in Energietracker: **Connections → Keys → API keys for scripts**, scope **Read**, or **Read and tick off** to tick off items of “To do” in Home Assistant (Energietracker 3.15.0) (`etk_…`; up to 3.11 under Settings → Access). A pasted `Bearer ` is removed. To swap it later: **Settings → Devices & services → Energietracker → ⋮ → Reconfigure**. |
 | Verify the certificate | switch it off only for `https://` with a certificate of your own. |
 
 The integration asks every 15 minutes. One entry per Energietracker
@@ -224,12 +226,41 @@ In a template: `{{ state_attr('sensor.electricity_main_meter_balance', 'projecte
   sign. The state of the sensor keeps the sign (negative = refund), and Home
   Assistant 2026.12 shows it.
 
+## Calendars and to-do lists
+
+With Energietracker 3.15.0 the device **Energietracker** also gets:
+
+| Entity | What it shows |
+|---|---|
+| Calendar **Deadlines and dates** | appointments, cancellation deadlines, contract ends, price guarantees and other deadlines with a date of their own, 365 days ahead, plus what is overdue; the same entries as Energietracker’s calendar subscription, without the hints that always stand on “today”. Done entries stay, with “✓” in front. |
+| Calendar **Advance payments** | every advance payment of your contracts (gas, electricity, water, district heating) with its amount. If Energietracker counts advance payments pro rata by day (its default), it knows no day of the debit: the payment then stands on the due day of its settings (default the 1st) and says “Day assumed”. |
+| To-do list **To do** | the due items you can also tick off in Energietracker. **Ticking one off here ticks it off in Energietracker**, with an entry in its history. The description says what ticking off means: mostly “done”, for some items a decision (for example “no reading is taken at the price change”). A cancellation deadline is ticked off as done only; whether you cancelled, you enter in Energietracker. Undo works there under **To do → History**. Items cannot be added, renamed or removed here. |
+| To-do list **Notices** | due items that clear themselves from the data, such as a due reading. No checkbox. |
+
+With sign-in switched on, ticking off needs a key with scope **Read and tick
+off**. It reads like **Read** and may change nothing else. With a **Read** key
+the item stays open, and a repair notice explains how to swap the key.
+
+## Diagnostics
+
+**Settings → Devices & services → Energietracker → ⋮ → Download diagnostics**
+gives a file for looking into a problem: the versions of Home Assistant, the
+integration and Energietracker, the last fetch and error, the entities and the
+structure of Energietracker’s answers. **Without the key and without your
+data:** the key only appears as `set`, the address only as its kind (local
+name, private or public address, domain), every text, identifier, day and
+amount only as `<text>`, `<number>`, `<date>`. Counts, units, currency, kinds
+and version numbers stay visible. So you can attach the file to an issue.
+
 ## When something is wrong
 
 | What you see | Why, and what to do |
 |---|---|
-| “Re-authentication required” | sign-in was switched on in Energietracker, or the read key was revoked. Enter a key with scope **Read**. |
+| “Re-authentication required” (also under **Settings → Repairs**) | sign-in was switched on in Energietracker, or the key was revoked. Enter a key with scope **Read**, or **Read and tick off** for the to-do list. |
 | Repair notice “Energietracker is too old” | the installation runs a version before 3.9.0. Update Energietracker; the integration retries by itself and the notice goes away. |
+| Repair notice “Energietracker is too old for calendars and to-do lists” | the installation runs a version before 3.15.0. The sensors keep working; calendars and to-do lists come with the update. |
+| Repair notice “The key for Energietracker may only read” | an item was ticked off with a **Read** key. Create a key with scope **Read and tick off** in Energietracker and enter it under **Settings → Devices & services → Energietracker → ⋮ → Reconfigure**. |
+| Ticking off: “This item has changed in Energietracker in the meantime” | the item got a new date or was done in Energietracker. The list is refreshed. |
 | Sensors “unavailable” | Energietracker cannot be reached. The integration asks again at the next update. |
 | Repair notice “Energietracker counts in another currency” | Home Assistant does not check the currency of a price, so the price sensors stay unavailable. Set the same currency in Energietracker or in Home Assistant (Settings → System → General). |
 | Setup: “The answer does not come from Energietracker” | the address leads to another service, or the path is missing (`/energietracker`). |
@@ -259,21 +290,27 @@ main project.
 ## Privacy
 
 The integration only talks to the address you enter. Nothing leaves your home
-network unless that address lies outside it. The read key stays in Home
-Assistant.
+network unless that address lies outside it. The key stays in Home Assistant.
+The integration writes one thing to Energietracker: an item of “To do” you tick
+off.
 
 ## Versions
 
-The integration counts its own versions (SemVer, from 1.0.0). It reads only
-the stable interfaces `GET /api/summary` and `GET /api/todo` of Energietracker,
-which only grow: a new Energietracker release needs no new integration
-release.
+The integration counts its own versions (SemVer, from 1.0.0). It uses only
+the stable interfaces `GET /api/summary`, `GET /api/todo`, `GET /api/calendar`
+and `POST /api/todo/done` of Energietracker, which only grow: a new
+Energietracker release needs no new integration release.
 
 - **1.3.0:** prices for the energy dashboard (Energietracker 3.15.0): unit
   price per meter and register, for gas also per m³, feed-in tariff and
   standing charge per day, switching exactly at midnight; a repair notice when
-  Energietracker counts in another currency than Home Assistant; shorter tile
-  names in the English dashboard. Existing sensors stay the same.
+  Energietracker counts in another currency than Home Assistant; calendars
+  “Deadlines and dates” and “Advance payments”, to-do lists “To do” (tick off
+  here, done in Energietracker) and “Notices” (Energietracker 3.15.0);
+  “Download diagnostics” without the key and without your data; repair notices
+  when Energietracker is too old for calendars and lists and when the key may
+  only read; the key can be changed with “Reconfigure”; shorter tile names in
+  the English dashboard. Existing sensors stay the same.
 - **1.2.0:** consumption and forecast show the icon of the kind of energy
   instead of a lightning bolt everywhere; a device whose meter name already
   contains the kind of energy no longer names it twice (“Gas meter”, not “Gas
@@ -389,7 +426,9 @@ einrichtest.
   **3.13.0**: Die Sensoren erscheinen, sobald der Energietracker das Update hat
   und die Integration neu geladen ist (**Einstellungen → Geräte & Dienste →
   Energietracker → ⋮ → Neu laden**). Die Preise für das Energie-Dashboard
-  brauchen **3.15.0**, ebenso.
+  brauchen **3.15.0**, ebenso. Kalender und Aufgabenlisten brauchen ebenfalls
+  **3.15.0**; mit einem älteren Energietracker bleiben sie nicht verfügbar, ein
+  Reparaturhinweis sagt es, die Sensoren laufen weiter.
 - Home Assistant **2026.3** oder neuer. Der Grundpreis je Tag zählt im
   Energie-Dashboard ab der Home-Assistant-Version mit Grundpreis-Funktion.
 
@@ -398,7 +437,7 @@ einrichtest.
 | Feld | Was du einträgst |
 |---|---|
 | Adresse | wo du den Energietracker öffnest, etwa `http://nas.local:8080` oder `http://nas.local/energietracker`. Bei der App in Home Assistant zeigt der Energietracker die Adresse unter **Verbindungen → Home Assistant** (bis 3.11: Einstellungen → Integrationen). |
-| Lese-Schlüssel | nur, wenn im Energietracker die Anmeldung eingeschaltet ist: **Verbindungen → Schlüssel → API-Schlüssel für Skripte**, Bereich **Lesen** (`etk_…`; bis 3.11 unter Einstellungen → Zugriff). Ein mitkopiertes `Bearer ` fällt weg. |
+| Schlüssel | nur, wenn im Energietracker die Anmeldung eingeschaltet ist: **Verbindungen → Schlüssel → API-Schlüssel für Skripte**, Bereich **Lesen**, oder **Lesen und abhaken**, um Punkte aus „Zu tun“ in Home Assistant abzuhaken (Energietracker 3.15.0) (`etk_…`; bis 3.11 unter Einstellungen → Zugriff). Ein mitkopiertes `Bearer ` fällt weg. Später tauschen: **Einstellungen → Geräte & Dienste → Energietracker → ⋮ → Neu konfigurieren**. |
 | Zertifikat prüfen | nur bei `https://` mit eigenem Zertifikat ausschalten. |
 
 Die Integration fragt alle 15 Minuten. Ein Eintrag je Installation des
@@ -525,12 +564,43 @@ In einer Vorlage: `{{ state_attr('sensor.strom_hauptzahler_saldo', 'projected_en
   Zustand des Sensors behält das Vorzeichen (negativ = Guthaben), und Home
   Assistant 2026.12 zeigt es an.
 
+### Kalender und Aufgabenlisten
+
+Mit dem Energietracker 3.15.0 bekommt das Gerät **Energietracker** dazu:
+
+| Entität | Was sie zeigt |
+|---|---|
+| Kalender **Fristen und Termine** | Termine, Kündigungsstichtage, Vertragsenden, Preisgarantien und weitere Fristen mit eigenem Datum, 365 Tage voraus, dazu Überfälliges; dieselben Einträge wie das Kalender-Abo des Energietrackers, ohne die Hinweise, die immer auf „heute“ stehen. Erledigtes bleibt mit „✓“ stehen. |
+| Kalender **Abschläge** | jeder Abschlag deiner Verträge (Gas, Strom, Wasser, Fernwärme) mit Betrag. Rechnet der Energietracker die Abschläge tagesanteilig (seine Vorgabe), kennt er keinen Tag der Abbuchung: Der Abschlag steht dann am Fälligkeitstag seiner Einstellungen (Vorgabe der 1.) und sagt „Tag angenommen“. |
+| Aufgabenliste **Zu tun** | die fälligen Punkte, die du auch im Energietracker abhakst. **Hakst du hier ab, ist der Punkt im Energietracker erledigt**, mit Eintrag im Verlauf. Die Beschreibung sagt, was der Haken heißt: meist „erledigt“, bei manchen Punkten eine Entscheidung (etwa „Du liest am Preiswechsel nicht ab“). Einen Kündigungsstichtag hakt die Integration nur als erledigt ab; ob du gekündigt hast, trägst du im Energietracker ein. Rückgängig geht dort unter **Zu tun → Verlauf**. Anlegen, Umbenennen und Löschen gehen hier nicht. |
+| Aufgabenliste **Hinweise** | fällige Punkte, die sich aus den Daten erledigen, etwa eine fällige Ablesung. Ohne Kästchen. |
+
+Mit eingeschalteter Anmeldung braucht das Abhaken einen Schlüssel mit Bereich
+**Lesen und abhaken**. Er liest wie **Lesen** und darf sonst nichts ändern.
+Mit einem Schlüssel **Lesen** bleibt der Punkt offen, und ein
+Reparaturhinweis sagt, wie du den Schlüssel tauschst.
+
+### Diagnose
+
+**Einstellungen → Geräte & Dienste → Energietracker → ⋮ → Diagnose
+herunterladen** liefert eine Datei für die Fehlersuche: die Versionen von Home
+Assistant, Integration und Energietracker, den letzten Abruf und Fehler, die
+Entitäten und den Aufbau der Antworten des Energietrackers. **Ohne Schlüssel
+und ohne deine Daten:** Der Schlüssel steht nur als `set` darin, die Adresse
+nur als Art (lokaler Name, private oder öffentliche Adresse, Domain), jeder
+Text, jede Kennung, jeder Tag und jeder Betrag nur als `<text>`, `<number>`,
+`<date>`. Zu sehen bleiben Zählungen, Einheiten, Währung, Arten und
+Versionsnummern. So kannst du die Datei an ein Issue hängen.
+
 ### Wenn etwas nicht stimmt
 
 | Was du siehst | Warum, und was zu tun ist |
 |---|---|
-| „Erneute Authentifizierung erforderlich“ | im Energietracker wurde die Anmeldung eingeschaltet oder der Lese-Schlüssel widerrufen. Einen Schlüssel mit Bereich **Lesen** eintragen. |
+| „Erneute Authentifizierung erforderlich“ (auch unter **Einstellungen → Reparaturen**) | im Energietracker wurde die Anmeldung eingeschaltet oder der Schlüssel widerrufen. Einen Schlüssel mit Bereich **Lesen** eintragen, für die Aufgabenliste **Lesen und abhaken**. |
 | Reparaturhinweis „Der Energietracker ist zu alt“ | die Installation läuft mit einer Version vor 3.9.0. Den Energietracker aktualisieren; die Integration versucht es von selbst weiter, der Hinweis verschwindet. |
+| Reparaturhinweis „Der Energietracker ist zu alt für Kalender und Aufgabenlisten“ | die Installation läuft mit einer Version vor 3.15.0. Die Sensoren laufen weiter; Kalender und Aufgabenlisten kommen mit dem Update. |
+| Reparaturhinweis „Der Schlüssel für den Energietracker darf nur lesen“ | ein Punkt wurde mit einem Schlüssel **Lesen** abgehakt. Im Energietracker einen Schlüssel mit Bereich **Lesen und abhaken** anlegen und unter **Einstellungen → Geräte & Dienste → Energietracker → ⋮ → Neu konfigurieren** eintragen. |
+| Abhaken: „Dieser Punkt hat sich im Energietracker inzwischen geändert“ | der Punkt hat ein neues Datum oder wurde im Energietracker erledigt. Die Liste wird neu geladen. |
 | Sensoren „nicht verfügbar“ | der Energietracker ist nicht erreichbar. Die Integration fragt beim nächsten Abruf wieder. |
 | Reparaturhinweis „Energietracker rechnet in einer anderen Währung“ | Home Assistant prüft die Währung eines Preises nicht, deshalb bleiben die Preis-Sensoren nicht verfügbar. Im Energietracker oder in Home Assistant (Einstellungen → System → Allgemein) dieselbe Währung einstellen. |
 | Einrichtung: „Die Antwort kommt nicht vom Energietracker“ | die Adresse führt zu einem anderen Dienst, oder der Pfad fehlt (`/energietracker`). |
@@ -560,22 +630,28 @@ Hauptprojekts.
 ### Datenschutz
 
 Die Integration spricht nur die Adresse an, die du einträgst. Nichts verlässt
-dein Heimnetz, außer diese Adresse liegt außerhalb. Der Lese-Schlüssel bleibt
-in Home Assistant.
+dein Heimnetz, außer diese Adresse liegt außerhalb. Der Schlüssel bleibt in
+Home Assistant. Die Integration schreibt eines in den Energietracker: einen
+Punkt aus „Zu tun“, den du abhakst.
 
 ### Versionen
 
-Die Integration zählt eigene Versionen (SemVer, ab 1.0.0). Sie liest nur die
-stabilen Schnittstellen `GET /api/summary` und `GET /api/todo` des
-Energietrackers, die nur wachsen: Ein neues Release des Energietrackers braucht
-kein neues Release der Integration.
+Die Integration zählt eigene Versionen (SemVer, ab 1.0.0). Sie nutzt nur die
+stabilen Schnittstellen `GET /api/summary`, `GET /api/todo`, `GET /api/calendar`
+und `POST /api/todo/done` des Energietrackers, die nur wachsen: Ein neues
+Release des Energietrackers braucht kein neues Release der Integration.
 
 - **1.3.0:** Preise für das Energie-Dashboard (Energietracker 3.15.0):
   Arbeitspreis je Zähler und Zählwerk, bei Gas auch je m³, Einspeisevergütung
   und Grundpreis je Tag, umgeschaltet genau um Mitternacht; ein
   Reparaturhinweis, wenn der Energietracker in einer anderen Währung rechnet als
-  Home Assistant; kürzere Kachelnamen im englischen Dashboard. Die bisherigen
-  Sensoren bleiben gleich.
+  Home Assistant; Kalender „Fristen und Termine“ und „Abschläge“,
+  Aufgabenlisten „Zu tun“ (hier abhaken, im Energietracker erledigt) und
+  „Hinweise“ (Energietracker 3.15.0); „Diagnose herunterladen“ ohne Schlüssel
+  und ohne deine Daten; Reparaturhinweise, wenn der Energietracker zu alt für
+  Kalender und Listen ist und wenn der Schlüssel nur lesen darf; den Schlüssel
+  tauschst du mit „Neu konfigurieren“; kürzere Kachelnamen im englischen
+  Dashboard. Die bisherigen Sensoren bleiben gleich.
 - **1.2.0:** Verbrauch und Prognose zeigen das Symbol der Verbrauchsart statt
   überall eines Blitzes; ein Gerät, dessen Zählername die Verbrauchsart schon
   enthält, nennt sie nicht mehr doppelt („Hauptzähler Gas“, nicht „Gas
