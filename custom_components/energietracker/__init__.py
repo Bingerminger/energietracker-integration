@@ -1,8 +1,9 @@
-"""Energietracker for Home Assistant: "To do", balance, consumption and forecast as sensors.
+"""Energietracker for Home Assistant: "To do", balance, consumption and forecast as sensors; deadlines and advance
+payments as calendars, "To do" as a to-do list.
 
-Reads ``/api/summary`` and ``/api/todo`` of a self-hosted Energietracker
-(https://github.com/Bingerminger/energietracker). Nothing leaves the home
-network unless the address you enter lies outside it.
+Reads ``/api/summary``, ``/api/todo`` and ``/api/calendar`` of a self-hosted Energietracker
+(https://github.com/Bingerminger/energietracker) and ticks off items with ``POST /api/todo/done``. Nothing leaves the
+home network unless the address you enter lies outside it.
 """
 
 from __future__ import annotations
@@ -15,15 +16,15 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import EnergietrackerClient
 from .const import CONF_TOKEN, CONF_URL, CONF_VERIFY_SSL, DOMAIN
 from .coordinator import (
+    ISSUE_IDS,
     EnergietrackerConfigEntry,
     EnergietrackerCoordinator,
-    app_too_old_issue_id,
-    currency_issue_id,
     instance_id,
+    read_only_key_issue_id,
 )
 from .logic import all_meters
 
-PLATFORMS: list[Platform] = [Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.CALENDAR, Platform.TODO]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: EnergietrackerConfigEntry) -> bool:
@@ -32,6 +33,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnergietrackerConfigEntr
     coordinator = EnergietrackerCoordinator(hass, entry, client)
     # Before the first fetch: when it fails, "Download diagnostics" still finds the coordinator and its last error
     entry.runtime_data = coordinator
+    # A new key (reconfigured) may tick off; the next tick-off tells, the old notice goes
+    ir.async_delete_issue(hass, DOMAIN, read_only_key_issue_id(entry))
     await coordinator.async_config_entry_first_refresh()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -51,6 +54,6 @@ async def async_remove_config_entry_device(
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: EnergietrackerConfigEntry) -> None:
-    """The repair issues "Energietracker too old" and "other currency" go with the entry."""
-    ir.async_delete_issue(hass, DOMAIN, app_too_old_issue_id(entry))
-    ir.async_delete_issue(hass, DOMAIN, currency_issue_id(entry))
+    """The repair issues of the entry ("too old", "other currency", "key may only read") go with it."""
+    for issue_id in ISSUE_IDS:
+        ir.async_delete_issue(hass, DOMAIN, issue_id(entry))

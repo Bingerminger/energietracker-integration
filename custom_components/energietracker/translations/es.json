@@ -3,10 +3,10 @@
     "step": {
       "user": {
         "title": "Conectar Energietracker",
-        "description": "Dirección con la que abres Energietracker, por ejemplo {example}. Para la app en Home Assistant, Energietracker muestra la dirección en Conexiones → Home Assistant (hasta la 3.11: Ajustes → Integraciones). Solo hace falta una clave de lectura si en Energietracker el inicio de sesión está activado (Conexiones → Claves → Claves de API para scripts, ámbito «Lectura»; hasta la 3.11: Ajustes → Acceso).",
+        "description": "Dirección con la que abres Energietracker, por ejemplo {example}. Para la app en Home Assistant, Energietracker muestra la dirección en Conexiones → Home Assistant (hasta la 3.11: Ajustes → Integraciones). Solo hace falta una clave si en Energietracker el inicio de sesión está activado (Conexiones → Claves → Claves de API para scripts; hasta la 3.11: Ajustes → Acceso): ámbito «Lectura», o «Lectura y marcar» para marcar puntos de «Pendiente» en Home Assistant (desde Energietracker 3.15.0).",
         "data": {
           "url": "Dirección",
-          "token": "Clave de lectura (opcional)",
+          "token": "Clave (opcional)",
           "verify_ssl": "Verificar el certificado (https)"
         },
         "data_description": {
@@ -16,26 +16,40 @@
         }
       },
       "reauth_confirm": {
-        "title": "Clave de lectura para Energietracker",
-        "description": "Energietracker rechaza la petición (401). Quizá se activó el inicio de sesión o se revocó la clave. Introduce una clave con ámbito «Lectura».",
+        "title": "Clave para Energietracker",
+        "description": "Energietracker rechaza la petición (401). Quizá se activó el inicio de sesión o se revocó la clave. Crea una clave en Conexiones → Claves → Claves de API para scripts e introdúcela aquí: ámbito «Lectura», o «Lectura y marcar» para marcar puntos de «Pendiente» en Home Assistant.",
         "data": {
-          "token": "Clave de lectura"
+          "token": "Clave"
         },
         "data_description": {
           "token": "Empieza por etk_. Se queda en Home Assistant."
+        }
+      },
+      "reconfigure": {
+        "title": "Cambiar la clave",
+        "description": "Introduce otra clave, por ejemplo una con ámbito «Lectura y marcar» en lugar de «Lectura» (Conexiones → Claves → Claves de API para scripts). Déjalo vacío si en Energietracker el inicio de sesión está desactivado. La dirección se mantiene.",
+        "data": {
+          "token": "Clave (opcional)",
+          "verify_ssl": "Comprobar el certificado (https)"
+        },
+        "data_description": {
+          "token": "Empieza por etk_. Se queda en Home Assistant.",
+          "verify_ssl": "Desactívalo solo para https con un certificado propio."
         }
       }
     },
     "error": {
       "app_too_old": "Energietracker {version} es demasiado antiguo para esta integración. Actualízalo a la versión {minimum} o posterior.",
       "cannot_connect": "Energietracker no está accesible en esta dirección.",
-      "invalid_auth": "Energietracker rechaza la clave de lectura (o necesita una).",
+      "invalid_auth": "Energietracker rechaza la clave (o necesita una).",
       "invalid_response": "La respuesta no viene de Energietracker (hace falta la versión 3.9.0 o posterior).",
       "invalid_url": "Introduce una dirección con http:// o https://, sin parámetros de consulta."
     },
     "abort": {
       "already_configured": "Esta instalación de Energietracker ya está configurada.",
-      "reauth_successful": "La clave de lectura se ha actualizado."
+      "reauth_successful": "La clave se ha actualizado.",
+      "reconfigure_successful": "La configuración se ha actualizado.",
+      "wrong_installation": "La dirección lleva ahora a otra instalación de Energietracker. Configúrala como una entrada nueva."
     }
   },
   "entity": {
@@ -128,6 +142,14 @@
           "assumed": { "name": "Contrato prorrogado (supuesto)" }
         }
       }
+    },
+    "calendar": {
+      "deadlines": { "name": "Plazos y citas" },
+      "payments": { "name": "Anticipos" }
+    },
+    "todo": {
+      "todo_list": { "name": "Pendiente" },
+      "notices": { "name": "Avisos" }
     }
   },
   "exceptions": {
@@ -138,10 +160,31 @@
       "message": "Energietracker no está accesible."
     },
     "invalid_auth": {
-      "message": "Energietracker rechaza la clave de lectura."
+      "message": "Energietracker rechaza la clave."
     },
     "invalid_response": {
       "message": "Respuesta inesperada de Energietracker ({detail})."
+    },
+    "read_only_key": {
+      "message": "La clave solo permite leer. Para marcar hace falta una clave con ámbito «Lectura y marcar» (ver Reparaciones)."
+    },
+    "todo_gone": {
+      "message": "Este punto ya no está abierto en Energietracker. La lista se actualiza."
+    },
+    "todo_changed": {
+      "message": "Este punto ha cambiado entretanto en Energietracker, por ejemplo una fecha nueva. La lista se actualiza."
+    },
+    "todo_not_tickable": {
+      "message": "Este punto se resuelve en Energietracker en cuanto los datos cuadran. No se puede marcar."
+    },
+    "todo_refused": {
+      "message": "Energietracker no ha marcado este punto. La lista se actualiza."
+    },
+    "todo_undo_in_app": {
+      "message": "Para deshacer, usa Energietracker en Pendiente → Historial."
+    },
+    "todo_read_only": {
+      "message": "Los puntos de Energietracker aquí solo se pueden marcar, no modificar."
     }
   },
   "issues": {
@@ -152,6 +195,14 @@
     "currency_mismatch": {
       "title": "Energietracker cuenta en otra moneda",
       "description": "Energietracker cuenta en {app}, Home Assistant en {ha}. Home Assistant no comprueba la moneda de un precio, por eso los precios de la integración quedan no disponibles. Ajusta la misma moneda en Energietracker o en Home Assistant (Ajustes → Sistema → General). Después el aviso desaparece por sí solo."
+    },
+    "features_too_old": {
+      "title": "Energietracker es demasiado antiguo para calendarios y listas de tareas",
+      "description": "El Energietracker en {url} funciona con la versión {version}. Los calendarios y las listas de tareas necesitan la versión {minimum} o posterior. Los sensores siguen funcionando.\n\nActualiza Energietracker (imagen Docker, app en Home Assistant o archivos en tu servidor web). La integración vuelve a comprobarlo por sí sola, y este aviso desaparece en cuanto la actualización esté instalada."
+    },
+    "read_only_key": {
+      "title": "La clave para Energietracker solo permite leer",
+      "description": "Para marcar un punto de «Pendiente» hace falta una clave con ámbito «Lectura y marcar» (o «Gestión»). La clave para {url} solo permite leer, por eso el punto sigue abierto.\n\n1. En Energietracker, crea en Conexiones → Claves → Claves de API para scripts una clave con ámbito «Lectura y marcar».\n2. En Home Assistant, abre Configuración → Dispositivos y servicios → Energietracker → ⋮ → Reconfigurar e introduce la nueva clave.\n\nEste aviso desaparece en cuanto se haya cambiado la clave."
     }
   }
 }

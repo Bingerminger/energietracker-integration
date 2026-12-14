@@ -53,7 +53,7 @@ class Refused(EnergietrackerError):
 
 
 class EnergietrackerClient:
-    """Reads ``/api/summary`` and ``/api/todo``."""
+    """Reads ``/api/summary``, ``/api/todo`` and ``/api/calendar``; ticks off with ``POST /api/todo/done``."""
 
     def __init__(self, session: aiohttp.ClientSession, base: str, token: str | None) -> None:
         self._session = session
@@ -104,6 +104,15 @@ class EnergietrackerClient:
 
     async def todo(self) -> dict[str, Any]:
         return await self._get("todo")
+
+    async def calendar(self) -> dict[str, Any]:
+        """Calendar with deadlines and advance payments (Energietracker 3.15.0; older: :class:`NotSupported`)."""
+        return await self._request("GET", "calendar", optional=True)
+
+    async def todo_done(self, uid: str, occurrence: str) -> dict[str, Any]:
+        """Tick off one item of "To do" (Energietracker 3.15.0). The key needs scope "Read and tick off" (or more);
+        a read key raises :class:`ReadOnlyKey`, a reason of the app :class:`Refused`."""
+        return await self._request("POST", "todo/done", {"uid": uid, "occurrence": occurrence})
 
     async def summary(self) -> dict[str, Any]:
         return await self._get("summary")

@@ -3,10 +3,10 @@
     "step": {
       "user": {
         "title": "Connecter Energietracker",
-        "description": "Adresse à laquelle vous ouvrez Energietracker, par exemple {example}. Pour l’app dans Home Assistant, Energietracker indique l’adresse sous Connexions → Home Assistant (jusqu’à la 3.11 : Paramètres → Intégrations). Une clé de lecture n’est nécessaire que si la connexion est activée dans Energietracker (Connexions → Clés → Clés d’API pour les scripts, portée « Lecture » ; jusqu’à la 3.11 : Paramètres → Accès).",
+        "description": "Adresse à laquelle vous ouvrez Energietracker, par exemple {example}. Pour l’app dans Home Assistant, Energietracker indique l’adresse sous Connexions → Home Assistant (jusqu’à la 3.11 : Paramètres → Intégrations). Une clé n’est nécessaire que si la connexion est activée dans Energietracker (Connexions → Clés → Clés d’API pour les scripts ; jusqu’à la 3.11 : Paramètres → Accès) : portée « Lecture », ou « Lecture et cocher » pour cocher des éléments de « À faire » dans Home Assistant (à partir d’Energietracker 3.15.0).",
         "data": {
           "url": "Adresse",
-          "token": "Clé de lecture (facultative)",
+          "token": "Clé (facultative)",
           "verify_ssl": "Vérifier le certificat (https)"
         },
         "data_description": {
@@ -16,26 +16,40 @@
         }
       },
       "reauth_confirm": {
-        "title": "Clé de lecture pour Energietracker",
-        "description": "Energietracker refuse la requête (401). La connexion a peut-être été activée ou la clé révoquée. Saisissez une clé de portée « Lecture ».",
+        "title": "Clé pour Energietracker",
+        "description": "Energietracker refuse la requête (401). La connexion a peut-être été activée ou la clé révoquée. Créez une clé sous Connexions → Clés → Clés d’API pour les scripts et saisissez-la ici : portée « Lecture », ou « Lecture et cocher » pour cocher des éléments de « À faire » dans Home Assistant.",
         "data": {
-          "token": "Clé de lecture"
+          "token": "Clé"
         },
         "data_description": {
           "token": "Commence par etk_. Elle reste dans Home Assistant."
+        }
+      },
+      "reconfigure": {
+        "title": "Changer la clé",
+        "description": "Saisissez une autre clé, par exemple une clé de portée « Lecture et cocher » au lieu de « Lecture » (Connexions → Clés → Clés d’API pour les scripts). Laissez le champ vide si la connexion est désactivée dans Energietracker. L’adresse reste la même.",
+        "data": {
+          "token": "Clé (facultative)",
+          "verify_ssl": "Vérifier le certificat (https)"
+        },
+        "data_description": {
+          "token": "Commence par etk_. Elle reste dans Home Assistant.",
+          "verify_ssl": "À désactiver uniquement pour https avec votre propre certificat."
         }
       }
     },
     "error": {
       "app_too_old": "Energietracker {version} est trop ancien pour cette intégration. Mettez-le à jour vers la version {minimum} ou plus récente.",
       "cannot_connect": "Energietracker n’est pas joignable à cette adresse.",
-      "invalid_auth": "Energietracker refuse la clé de lecture (ou en demande une).",
+      "invalid_auth": "Energietracker refuse la clé (ou en demande une).",
       "invalid_response": "La réponse ne vient pas d’Energietracker (version 3.9.0 ou plus récente nécessaire).",
       "invalid_url": "Saisissez une adresse avec http:// ou https://, sans paramètres de requête."
     },
     "abort": {
       "already_configured": "Cette installation d’Energietracker est déjà configurée.",
-      "reauth_successful": "La clé de lecture a été mise à jour."
+      "reauth_successful": "La clé a été mise à jour.",
+      "reconfigure_successful": "Les paramètres ont été mis à jour.",
+      "wrong_installation": "L’adresse mène désormais à une autre installation d’Energietracker. Configurez-la comme nouvelle entrée."
     }
   },
   "entity": {
@@ -128,6 +142,14 @@
           "assumed": { "name": "Contrat reconduit (supposé)" }
         }
       }
+    },
+    "calendar": {
+      "deadlines": { "name": "Échéances et rendez-vous" },
+      "payments": { "name": "Acomptes" }
+    },
+    "todo": {
+      "todo_list": { "name": "À faire" },
+      "notices": { "name": "Avis" }
     }
   },
   "exceptions": {
@@ -138,10 +160,31 @@
       "message": "Energietracker n’est pas joignable."
     },
     "invalid_auth": {
-      "message": "Energietracker refuse la clé de lecture."
+      "message": "Energietracker refuse la clé."
     },
     "invalid_response": {
       "message": "Réponse inattendue d’Energietracker ({detail})."
+    },
+    "read_only_key": {
+      "message": "La clé ne permet que la lecture. Pour cocher, il faut une clé de portée « Lecture et cocher » (voir Corrections)."
+    },
+    "todo_gone": {
+      "message": "Cet élément n’est plus ouvert dans Energietracker. La liste est actualisée."
+    },
+    "todo_changed": {
+      "message": "Cet élément a changé entre-temps dans Energietracker, par exemple une nouvelle date. La liste est actualisée."
+    },
+    "todo_not_tickable": {
+      "message": "Cet élément se règle dans Energietracker dès que les données concordent. Il ne peut pas être coché."
+    },
+    "todo_refused": {
+      "message": "Energietracker n’a pas coché cet élément. La liste est actualisée."
+    },
+    "todo_undo_in_app": {
+      "message": "Pour annuler, utilisez Energietracker sous À faire → Historique."
+    },
+    "todo_read_only": {
+      "message": "Les éléments d’Energietracker peuvent seulement être cochés ici, pas modifiés."
     }
   },
   "issues": {
@@ -152,6 +195,14 @@
     "currency_mismatch": {
       "title": "Energietracker compte dans une autre devise",
       "description": "Energietracker compte en {app}, Home Assistant en {ha}. Home Assistant ne vérifie pas la devise d’un prix ; les prix de l’intégration restent donc indisponibles. Réglez la même devise dans Energietracker ou dans Home Assistant (Paramètres → Système → Général). L’avis disparaît ensuite de lui-même."
+    },
+    "features_too_old": {
+      "title": "Energietracker est trop ancien pour les calendriers et les listes de tâches",
+      "description": "L’Energietracker à l’adresse {url} fonctionne en version {version}. Les calendriers et les listes de tâches nécessitent la version {minimum} ou plus récente. Les capteurs continuent de fonctionner.\n\nMettez Energietracker à jour (image Docker, app dans Home Assistant ou fichiers sur votre serveur web). L’intégration vérifie de nouveau d’elle-même, et cet avis disparaît dès que la mise à jour est en place."
+    },
+    "read_only_key": {
+      "title": "La clé pour Energietracker ne permet que la lecture",
+      "description": "Pour cocher un élément de « À faire », il faut une clé de portée « Lecture et cocher » (ou « Gestion »). La clé pour {url} ne permet que la lecture, l’élément reste donc ouvert.\n\n1. Dans Energietracker, créez sous Connexions → Clés → Clés d’API pour les scripts une clé de portée « Lecture et cocher ».\n2. Dans Home Assistant, ouvrez Paramètres → Appareils et services → Energietracker → ⋮ → Reconfigurer et saisissez la nouvelle clé.\n\nCet avis disparaît dès que la clé a été changée."
     }
   }
 }

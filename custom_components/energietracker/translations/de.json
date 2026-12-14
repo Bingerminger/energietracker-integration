@@ -3,10 +3,10 @@
     "step": {
       "user": {
         "title": "Energietracker verbinden",
-        "description": "Adresse, unter der du den Energietracker öffnest, etwa {example}. Bei der App in Home Assistant zeigt der Energietracker die Adresse unter Verbindungen → Home Assistant (bis 3.11: Einstellungen → Integrationen). Einen Lese-Schlüssel braucht es nur, wenn im Energietracker die Anmeldung eingeschaltet ist (Verbindungen → Schlüssel → API-Schlüssel für Skripte, Bereich „Lesen“; bis 3.11: Einstellungen → Zugriff).",
+        "description": "Adresse, unter der du den Energietracker öffnest, etwa {example}. Bei der App in Home Assistant zeigt der Energietracker die Adresse unter Verbindungen → Home Assistant (bis 3.11: Einstellungen → Integrationen). Einen Schlüssel braucht es nur, wenn im Energietracker die Anmeldung eingeschaltet ist (Verbindungen → Schlüssel → API-Schlüssel für Skripte; bis 3.11: Einstellungen → Zugriff): Bereich „Lesen“, oder „Lesen und abhaken“, um Punkte aus „Zu tun“ in Home Assistant abzuhaken (ab Energietracker 3.15.0).",
         "data": {
           "url": "Adresse",
-          "token": "Lese-Schlüssel (optional)",
+          "token": "Schlüssel (optional)",
           "verify_ssl": "Zertifikat prüfen (https)"
         },
         "data_description": {
@@ -16,26 +16,40 @@
         }
       },
       "reauth_confirm": {
-        "title": "Lese-Schlüssel für den Energietracker",
-        "description": "Der Energietracker lehnt die Anfrage ab (401). Vielleicht wurde die Anmeldung eingeschaltet oder der Schlüssel widerrufen. Trag einen Schlüssel mit Bereich „Lesen“ ein.",
+        "title": "Schlüssel für den Energietracker",
+        "description": "Der Energietracker lehnt die Anfrage ab (401). Vielleicht wurde die Anmeldung eingeschaltet oder der Schlüssel widerrufen. Leg unter Verbindungen → Schlüssel → API-Schlüssel für Skripte einen Schlüssel an und trag ihn hier ein: Bereich „Lesen“, oder „Lesen und abhaken“, um Punkte aus „Zu tun“ in Home Assistant abzuhaken.",
         "data": {
-          "token": "Lese-Schlüssel"
+          "token": "Schlüssel"
         },
         "data_description": {
           "token": "Beginnt mit etk_. Er bleibt in Home Assistant."
+        }
+      },
+      "reconfigure": {
+        "title": "Schlüssel ändern",
+        "description": "Trag einen anderen Schlüssel ein, etwa einen mit Bereich „Lesen und abhaken“ statt „Lesen“ (Verbindungen → Schlüssel → API-Schlüssel für Skripte). Leer lassen, wenn im Energietracker die Anmeldung aus ist. Die Adresse bleibt.",
+        "data": {
+          "token": "Schlüssel (optional)",
+          "verify_ssl": "Zertifikat prüfen (https)"
+        },
+        "data_description": {
+          "token": "Beginnt mit etk_. Er bleibt in Home Assistant.",
+          "verify_ssl": "Nur bei https mit eigenem Zertifikat ausschalten."
         }
       }
     },
     "error": {
       "app_too_old": "Der Energietracker {version} ist zu alt für diese Integration. Aktualisiere ihn auf Version {minimum} oder neuer.",
       "cannot_connect": "Unter dieser Adresse ist der Energietracker nicht erreichbar.",
-      "invalid_auth": "Der Energietracker lehnt den Lese-Schlüssel ab (oder braucht einen).",
+      "invalid_auth": "Der Energietracker lehnt den Schlüssel ab (oder braucht einen).",
       "invalid_response": "Die Antwort kommt nicht vom Energietracker (nötig ist Version 3.9.0 oder neuer).",
       "invalid_url": "Eine Adresse mit http:// oder https:// eintragen, ohne Abfrage."
     },
     "abort": {
       "already_configured": "Diese Installation des Energietrackers ist schon eingerichtet.",
-      "reauth_successful": "Der Lese-Schlüssel ist aktualisiert."
+      "reauth_successful": "Der Schlüssel ist aktualisiert.",
+      "reconfigure_successful": "Die Einstellungen sind aktualisiert.",
+      "wrong_installation": "Die Adresse führt jetzt zu einer anderen Installation des Energietrackers. Richte diese als neuen Eintrag ein."
     }
   },
   "entity": {
@@ -128,6 +142,14 @@
           "assumed": { "name": "Vertrag läuft weiter (angenommen)" }
         }
       }
+    },
+    "calendar": {
+      "deadlines": { "name": "Fristen und Termine" },
+      "payments": { "name": "Abschläge" }
+    },
+    "todo": {
+      "todo_list": { "name": "Zu tun" },
+      "notices": { "name": "Hinweise" }
     }
   },
   "exceptions": {
@@ -138,10 +160,31 @@
       "message": "Der Energietracker ist nicht erreichbar."
     },
     "invalid_auth": {
-      "message": "Der Energietracker lehnt den Lese-Schlüssel ab."
+      "message": "Der Energietracker lehnt den Schlüssel ab."
     },
     "invalid_response": {
       "message": "Unerwartete Antwort vom Energietracker ({detail})."
+    },
+    "read_only_key": {
+      "message": "Der Schlüssel darf nur lesen. Zum Abhaken braucht es einen Schlüssel mit Bereich „Lesen und abhaken“ (siehe Reparaturen)."
+    },
+    "todo_gone": {
+      "message": "Dieser Punkt ist im Energietracker nicht mehr offen. Die Liste wird neu geladen."
+    },
+    "todo_changed": {
+      "message": "Dieser Punkt hat sich im Energietracker inzwischen geändert, etwa ein neues Datum. Die Liste wird neu geladen."
+    },
+    "todo_not_tickable": {
+      "message": "Dieser Punkt erledigt sich im Energietracker, sobald die Daten passen. Abhaken geht hier nicht."
+    },
+    "todo_refused": {
+      "message": "Der Energietracker hat diesen Punkt nicht abgehakt. Die Liste wird neu geladen."
+    },
+    "todo_undo_in_app": {
+      "message": "Rückgängig machst du im Energietracker unter Zu tun → Verlauf."
+    },
+    "todo_read_only": {
+      "message": "Punkte aus dem Energietracker kannst du hier nur abhaken, nicht ändern."
     }
   },
   "issues": {
@@ -152,6 +195,14 @@
     "currency_mismatch": {
       "title": "Energietracker rechnet in einer anderen Währung",
       "description": "Energietracker rechnet in {app}, Home Assistant in {ha}. Home Assistant prüft die Währung eines Preises nicht, deshalb bleiben die Preise der Integration unbekannt. Stell in Energietracker oder in Home Assistant (Einstellungen → System → Allgemein) dieselbe Währung ein. Der Hinweis verschwindet dann von selbst."
+    },
+    "features_too_old": {
+      "title": "Der Energietracker ist zu alt für Kalender und Aufgabenlisten",
+      "description": "Der Energietracker unter {url} läuft mit Version {version}. Kalender und Aufgabenlisten brauchen Version {minimum} oder neuer. Die Sensoren laufen weiter.\n\nAktualisiere den Energietracker (Docker-Image, App in Home Assistant oder Dateien auf deinem Webserver). Die Integration prüft es von selbst wieder, und dieser Hinweis verschwindet, sobald das Update da ist."
+    },
+    "read_only_key": {
+      "title": "Der Schlüssel für den Energietracker darf nur lesen",
+      "description": "Zum Abhaken eines Punkts aus „Zu tun“ braucht es einen Schlüssel mit Bereich „Lesen und abhaken“ (oder „Verwalten“). Der Schlüssel für {url} darf nur lesen, der Punkt bleibt deshalb offen.\n\n1. Leg im Energietracker unter Verbindungen → Schlüssel → API-Schlüssel für Skripte einen Schlüssel mit Bereich „Lesen und abhaken“ an.\n2. Öffne in Home Assistant Einstellungen → Geräte & Dienste → Energietracker → ⋮ → Neu konfigurieren und trag den neuen Schlüssel ein.\n\nDer Hinweis verschwindet, sobald der Schlüssel geändert ist."
     }
   }
 }

@@ -3,10 +3,10 @@
     "step": {
       "user": {
         "title": "Connect Energietracker",
-        "description": "Address at which you open Energietracker, for example {example}. For the Energietracker app in Home Assistant, Energietracker shows the address under Connections → Home Assistant (up to 3.11: Settings → Integrations). A read key is only needed when sign-in is switched on in Energietracker (Connections → Keys → API keys for scripts, scope “Read”; up to 3.11: Settings → Access).",
+        "description": "Address at which you open Energietracker, for example {example}. For the Energietracker app in Home Assistant, Energietracker shows the address under Connections → Home Assistant (up to 3.11: Settings → Integrations). A key is only needed when sign-in is switched on in Energietracker (Connections → Keys → API keys for scripts; up to 3.11: Settings → Access): scope “Read”, or “Read and tick off” to tick off items of “To do” in Home Assistant (Energietracker 3.15.0 or later).",
         "data": {
           "url": "Address",
-          "token": "Read key (optional)",
+          "token": "Key (optional)",
           "verify_ssl": "Verify the certificate (https)"
         },
         "data_description": {
@@ -16,26 +16,40 @@
         }
       },
       "reauth_confirm": {
-        "title": "Read key for Energietracker",
-        "description": "Energietracker refuses the request (401). Sign-in may have been switched on, or the key was revoked. Enter a key with scope “Read”.",
+        "title": "Key for Energietracker",
+        "description": "Energietracker refuses the request (401). Sign-in may have been switched on, or the key was revoked. Create a key under Connections → Keys → API keys for scripts and enter it here: scope “Read”, or “Read and tick off” to tick off items of “To do” in Home Assistant.",
         "data": {
-          "token": "Read key"
+          "token": "Key"
         },
         "data_description": {
           "token": "Starts with etk_. It stays in Home Assistant."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the key",
+        "description": "Enter another key, for example one with scope “Read and tick off” instead of “Read” (Connections → Keys → API keys for scripts). Leave it empty when sign-in is off in Energietracker. The address stays.",
+        "data": {
+          "token": "Key (optional)",
+          "verify_ssl": "Verify the certificate (https)"
+        },
+        "data_description": {
+          "token": "Starts with etk_. It stays in Home Assistant.",
+          "verify_ssl": "Switch it off only for https with a certificate of your own."
         }
       }
     },
     "error": {
       "app_too_old": "Energietracker {version} is too old for this integration. Update it to version {minimum} or later.",
       "cannot_connect": "Energietracker cannot be reached at this address.",
-      "invalid_auth": "Energietracker refuses the read key (or needs one).",
+      "invalid_auth": "Energietracker refuses the key (or needs one).",
       "invalid_response": "The answer does not come from Energietracker (version 3.9.0 or later needed).",
       "invalid_url": "Enter an address with http:// or https://, without query."
     },
     "abort": {
       "already_configured": "This Energietracker installation is already set up.",
-      "reauth_successful": "The read key has been updated."
+      "reauth_successful": "The key has been updated.",
+      "reconfigure_successful": "The settings have been updated.",
+      "wrong_installation": "The address now leads to another Energietracker installation. Set that one up as a new entry."
     }
   },
   "entity": {
@@ -128,6 +142,14 @@
           "assumed": { "name": "Contract runs on (assumed)" }
         }
       }
+    },
+    "calendar": {
+      "deadlines": { "name": "Deadlines and dates" },
+      "payments": { "name": "Advance payments" }
+    },
+    "todo": {
+      "todo_list": { "name": "To do" },
+      "notices": { "name": "Notices" }
     }
   },
   "exceptions": {
@@ -138,10 +160,31 @@
       "message": "Energietracker cannot be reached."
     },
     "invalid_auth": {
-      "message": "Energietracker refuses the read key."
+      "message": "Energietracker refuses the key."
     },
     "invalid_response": {
       "message": "Unexpected answer from Energietracker ({detail})."
+    },
+    "read_only_key": {
+      "message": "The key may only read. Ticking off needs a key with scope “Read and tick off” (see Repairs)."
+    },
+    "todo_gone": {
+      "message": "This item is no longer open in Energietracker. The list is refreshed."
+    },
+    "todo_changed": {
+      "message": "This item has changed in Energietracker in the meantime, for example a new date. The list is refreshed."
+    },
+    "todo_not_tickable": {
+      "message": "This item clears itself in Energietracker once the data fit. It cannot be ticked off."
+    },
+    "todo_refused": {
+      "message": "Energietracker did not tick off this item. The list is refreshed."
+    },
+    "todo_undo_in_app": {
+      "message": "Undo a tick in Energietracker under To do → History."
+    },
+    "todo_read_only": {
+      "message": "Items from Energietracker can only be ticked off here, not changed."
     }
   },
   "issues": {
@@ -152,6 +195,14 @@
     "currency_mismatch": {
       "title": "Energietracker counts in another currency",
       "description": "Energietracker counts in {app}, Home Assistant in {ha}. Home Assistant does not check the currency of a price, so the prices of the integration stay unavailable. Set the same currency in Energietracker or in Home Assistant (Settings → System → General). The notice then goes away by itself."
+    },
+    "features_too_old": {
+      "title": "Energietracker is too old for calendars and to-do lists",
+      "description": "The Energietracker at {url} runs version {version}. Calendars and to-do lists need version {minimum} or later. The sensors keep working.\n\nUpdate Energietracker (Docker image, Home Assistant app or files on your web server). The integration checks again by itself, and this notice goes away once the update is in place."
+    },
+    "read_only_key": {
+      "title": "The key for Energietracker may only read",
+      "description": "Ticking off an item of “To do” needs a key with scope “Read and tick off” (or “Manage”). The key for {url} may only read, so the item stays open.\n\n1. In Energietracker, create a key under Connections → Keys → API keys for scripts with scope “Read and tick off”.\n2. In Home Assistant, open Settings → Devices & services → Energietracker → ⋮ → Reconfigure and enter the new key.\n\nThis notice goes away once the key has been changed."
     }
   }
 }

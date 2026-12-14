@@ -3,10 +3,10 @@
     "step": {
       "user": {
         "title": "Collega Energietracker",
-        "description": "Indirizzo con cui apri Energietracker, ad esempio {example}. Per l’app in Home Assistant, Energietracker mostra l’indirizzo in Connessioni → Home Assistant (fino alla 3.11: Impostazioni → Integrazioni). Una chiave di lettura serve solo se in Energietracker l’accesso con login è attivo (Connessioni → Chiavi → Chiavi API per script, ambito «Lettura»; fino alla 3.11: Impostazioni → Accesso).",
+        "description": "Indirizzo con cui apri Energietracker, ad esempio {example}. Per l’app in Home Assistant, Energietracker mostra l’indirizzo in Connessioni → Home Assistant (fino alla 3.11: Impostazioni → Integrazioni). Una chiave serve solo se in Energietracker l’accesso con login è attivo (Connessioni → Chiavi → Chiavi API per script; fino alla 3.11: Impostazioni → Accesso): ambito «Lettura», oppure «Lettura e spunta» per spuntare voci di «Da fare» in Home Assistant (da Energietracker 3.15.0).",
         "data": {
           "url": "Indirizzo",
-          "token": "Chiave di lettura (facoltativa)",
+          "token": "Chiave (facoltativa)",
           "verify_ssl": "Verifica il certificato (https)"
         },
         "data_description": {
@@ -16,26 +16,40 @@
         }
       },
       "reauth_confirm": {
-        "title": "Chiave di lettura per Energietracker",
-        "description": "Energietracker rifiuta la richiesta (401). Forse il login è stato attivato o la chiave è stata revocata. Inserisci una chiave con ambito «Lettura».",
+        "title": "Chiave per Energietracker",
+        "description": "Energietracker rifiuta la richiesta (401). Forse il login è stato attivato o la chiave è stata revocata. Crea una chiave in Connessioni → Chiavi → Chiavi API per script e inseriscila qui: ambito «Lettura», oppure «Lettura e spunta» per spuntare voci di «Da fare» in Home Assistant.",
         "data": {
-          "token": "Chiave di lettura"
+          "token": "Chiave"
         },
         "data_description": {
           "token": "Inizia con etk_. Resta in Home Assistant."
+        }
+      },
+      "reconfigure": {
+        "title": "Cambia la chiave",
+        "description": "Inserisci un’altra chiave, ad esempio una con ambito «Lettura e spunta» invece di «Lettura» (Connessioni → Chiavi → Chiavi API per script). Lascia vuoto se in Energietracker il login è disattivato. L’indirizzo resta.",
+        "data": {
+          "token": "Chiave (facoltativa)",
+          "verify_ssl": "Verifica il certificato (https)"
+        },
+        "data_description": {
+          "token": "Inizia con etk_. Resta in Home Assistant.",
+          "verify_ssl": "Disattivalo solo per https con un certificato proprio."
         }
       }
     },
     "error": {
       "app_too_old": "Energietracker {version} è troppo vecchio per questa integrazione. Aggiornalo alla versione {minimum} o successiva.",
       "cannot_connect": "Energietracker non è raggiungibile a questo indirizzo.",
-      "invalid_auth": "Energietracker rifiuta la chiave di lettura (o ne richiede una).",
+      "invalid_auth": "Energietracker rifiuta la chiave (o ne richiede una).",
       "invalid_response": "La risposta non arriva da Energietracker (serve la versione 3.9.0 o successiva).",
       "invalid_url": "Inserisci un indirizzo con http:// o https://, senza parametri di query."
     },
     "abort": {
       "already_configured": "Questa installazione di Energietracker è già configurata.",
-      "reauth_successful": "La chiave di lettura è stata aggiornata."
+      "reauth_successful": "La chiave è stata aggiornata.",
+      "reconfigure_successful": "Le impostazioni sono state aggiornate.",
+      "wrong_installation": "L’indirizzo ora porta a un’altra installazione di Energietracker. Configurala come nuova voce."
     }
   },
   "entity": {
@@ -128,6 +142,14 @@
           "assumed": { "name": "Contratto rinnovato (presunto)" }
         }
       }
+    },
+    "calendar": {
+      "deadlines": { "name": "Scadenze e appuntamenti" },
+      "payments": { "name": "Acconti" }
+    },
+    "todo": {
+      "todo_list": { "name": "Da fare" },
+      "notices": { "name": "Avvisi" }
     }
   },
   "exceptions": {
@@ -138,10 +160,31 @@
       "message": "Energietracker non è raggiungibile."
     },
     "invalid_auth": {
-      "message": "Energietracker rifiuta la chiave di lettura."
+      "message": "Energietracker rifiuta la chiave."
     },
     "invalid_response": {
       "message": "Risposta inattesa da Energietracker ({detail})."
+    },
+    "read_only_key": {
+      "message": "La chiave consente solo la lettura. Per spuntare serve una chiave con ambito «Lettura e spunta» (vedi Riparazioni)."
+    },
+    "todo_gone": {
+      "message": "Questa voce non è più aperta in Energietracker. L’elenco viene aggiornato."
+    },
+    "todo_changed": {
+      "message": "Questa voce è cambiata nel frattempo in Energietracker, ad esempio una nuova data. L’elenco viene aggiornato."
+    },
+    "todo_not_tickable": {
+      "message": "Questa voce si risolve in Energietracker non appena i dati tornano. Non si può spuntare."
+    },
+    "todo_refused": {
+      "message": "Energietracker non ha spuntato questa voce. L’elenco viene aggiornato."
+    },
+    "todo_undo_in_app": {
+      "message": "Per annullare usa Energietracker in Da fare → Cronologia."
+    },
+    "todo_read_only": {
+      "message": "Le voci di Energietracker qui si possono solo spuntare, non modificare."
     }
   },
   "issues": {
@@ -152,6 +195,14 @@
     "currency_mismatch": {
       "title": "Energietracker conta in un’altra valuta",
       "description": "Energietracker conta in {app}, Home Assistant in {ha}. Home Assistant non controlla la valuta di un prezzo, per questo i prezzi dell’integrazione restano non disponibili. Imposta la stessa valuta in Energietracker o in Home Assistant (Impostazioni → Sistema → Generale). L’avviso poi scompare da solo."
+    },
+    "features_too_old": {
+      "title": "Energietracker è troppo vecchio per calendari ed elenchi di cose da fare",
+      "description": "L’Energietracker all’indirizzo {url} usa la versione {version}. Calendari ed elenchi di cose da fare richiedono la versione {minimum} o successiva. I sensori continuano a funzionare.\n\nAggiorna Energietracker (immagine Docker, app in Home Assistant o file sul tuo server web). L’integrazione ricontrolla da sola, e questo avviso scompare non appena l’aggiornamento è attivo."
+    },
+    "read_only_key": {
+      "title": "La chiave per Energietracker consente solo la lettura",
+      "description": "Per spuntare una voce di «Da fare» serve una chiave con ambito «Lettura e spunta» (o «Gestione»). La chiave per {url} consente solo la lettura, quindi la voce resta aperta.\n\n1. In Energietracker crea in Connessioni → Chiavi → Chiavi API per script una chiave con ambito «Lettura e spunta».\n2. In Home Assistant apri Impostazioni → Dispositivi e servizi → Energietracker → ⋮ → Riconfigura e inserisci la nuova chiave.\n\nQuesto avviso scompare non appena la chiave è stata cambiata."
     }
   }
 }

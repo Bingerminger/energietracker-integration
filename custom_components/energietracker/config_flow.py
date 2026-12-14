@@ -94,3 +94,40 @@ class EnergietrackerConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
             description_placeholders=placeholders,
         )
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Another key (for example "Read and tick off" instead of "Read") or the certificate check; the address stays.
+
+        Integration 1.3.0: the way out of the repair issue "key may only read". The key is checked like at setup; it
+        must lead to the same installation.
+        """
+        errors: dict[str, str] = {}
+        placeholders = {"version": "", "minimum": min_app_version()}
+        entry = self._get_reconfigure_entry()
+        if user_input is not None:
+            token = clean_token(user_input.get(CONF_TOKEN))
+            verify_ssl = bool(user_input.get(CONF_VERIFY_SSL, True))
+            try:
+                summary, todo = await self._check(entry.data[CONF_URL], token, verify_ssl)
+            except InvalidAuth:
+                errors[CONF_TOKEN] = "invalid_auth"
+            except AppTooOld as err:
+                errors["base"] = "app_too_old"
+                placeholders["version"] = err.version
+            except CannotConnect:
+                errors["base"] = "cannot_connect"
+            except InvalidResponse:
+                errors["base"] = "invalid_response"
+            else:
+                await self.async_set_unique_id(str(todo.get("instance_id") or summary.get("instance_id") or entry.unique_id))
+                self._abort_if_unique_id_mismatch(reason="wrong_installation")
+                return self.async_update_reload_and_abort(entry, data_updates={CONF_TOKEN: token, CONF_VERIFY_SSL: verify_ssl})
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema({
+                vol.Optional(CONF_TOKEN, default=""): str,
+                vol.Optional(CONF_VERIFY_SSL, default=bool(entry.data.get(CONF_VERIFY_SSL, True))): bool,
+            }),
+            errors=errors,
+            description_placeholders=placeholders,
+        )

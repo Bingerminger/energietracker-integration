@@ -12,19 +12,20 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import AppTooOld, CannotConnect, EnergietrackerClient, EnergietrackerError, InvalidAuth
+from .api import AppTooOld, CannotConnect, EnergietrackerClient, EnergietrackerError, InvalidAuth, NotSupported
 from .const import CONF_URL, DOMAIN, UPDATE_INTERVAL
-from .logic import all_meters, currency_matches, min_app_version, price_sensor_keys
+from .logic import all_meters, currency_matches, features_app_version, min_app_version, price_sensor_keys
 
 _LOGGER = logging.getLogger(__name__)
 
 
 @dataclass
 class EnergietrackerData:
-    """What the sensors read."""
+    """What the entities read. ``calendar`` is ``None`` when the app does not know calendars yet (before 3.15.0)."""
 
     summary: dict[str, Any]
     todo: dict[str, Any]
+    calendar: dict[str, Any] | None = None
 
 
 type EnergietrackerConfigEntry = ConfigEntry[EnergietrackerCoordinator]
@@ -36,6 +37,18 @@ def app_too_old_issue_id(entry: ConfigEntry) -> str:
 
 def currency_issue_id(entry: ConfigEntry) -> str:
     return f"currency_mismatch_{entry.entry_id}"
+
+
+def features_issue_id(entry: ConfigEntry) -> str:
+    return f"features_too_old_{entry.entry_id}"
+
+
+def read_only_key_issue_id(entry: ConfigEntry) -> str:
+    return f"read_only_key_{entry.entry_id}"
+
+
+#: Every repair issue of an entry; they go with the entry (__init__.async_remove_entry).
+ISSUE_IDS = (app_too_old_issue_id, currency_issue_id, features_issue_id, read_only_key_issue_id)
 
 
 def instance_id(entry: EnergietrackerConfigEntry) -> str:
@@ -95,7 +108,42 @@ class EnergietrackerCoordinator(DataUpdateCoordinator[EnergietrackerData]):
             ) from err
         ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         self._check_currency(summary)
-        return EnergietrackerData(summary=summary, todo=todo)
+        calendar = await self._calendar(summary)
+        return EnergietrackerData(summary=summary, todo=todo, calendar=calendar)
+
+    async def _calendar(self, summary: dict[str, Any]) -> dict[str, Any] | None:
+        """Calendar of the app (3.15.0). An older app keeps its sensors: calendars and to-do lists stay unavailable, a
+        repair issue says why. A failure here fails the whole update, as for the other two answers."""
+        issue_id = features_issue_id(self.config_entry)
+        try:
+            calendar = await self.client.calendar()
+        except NotSupported:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="features_too_old",
+                translation_placeholders={
+                    "version": str(summary.get("app_version") or "?"),
+                    "minimum": features_app_version(),
+                    "url": str(self.config_entry.data.get(CONF_URL, "")),
+                },
+            )
+            return None
+        except InvalidAuth as err:
+            raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="invalid_auth") from err
+        except CannotConnect as err:
+            raise UpdateFailed(translation_domain=DOMAIN, translation_key="cannot_connect") from err
+        except EnergietrackerError as err:
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="invalid_response",
+                translation_placeholders={"detail": str(err) or err.__class__.__name__},
+            ) from err
+        ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        return calendar
 
     def _check_currency(self, summary: dict[str, Any]) -> None:
         """Prices only in the currency of Home Assistant: it does not check the unit of a price entity, a price in

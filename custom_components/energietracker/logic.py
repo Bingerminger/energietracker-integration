@@ -543,6 +543,123 @@ def todo_attributes(todo: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# ── Calendars and to-do lists (Energietracker 3.15.0, issue #83) ───────────
+#
+# ``GET /api/calendar``: the dated entries of the calendar subscription (deadlines, dates, key dates; hints standing on
+# "today" stay in "To do") and the advance payments, each list a calendar of its own. ``GET /api/todo`` names per item
+# whether and how it can be ticked off (``can_mark_done``, ``done_hint``); the integration shows two lists: "To do" (can
+# be ticked off, as in the app) and "Notices" (clear themselves once the data fit, no checkbox). Ticking off goes to
+# ``POST /api/todo/done`` with the item's occurrence; undo stays in the app.
+
+#: Energietracker version with calendar and to-do lists; an older app keeps its sensors and gets a repair issue.
+FEATURES_APP_VERSION = (3, 15, 0)
+
+#: The two calendars: key of the entity → list in ``/api/calendar``.
+CALENDARS = {"deadlines": "events", "payments": "payments"}
+
+#: The two to-do lists: key of the entity → whether its items can be ticked off.
+TODO_LISTS = {"todo_list": True, "notices": False}
+
+#: Mark in front of an entry that is done (as in the calendar subscription of the app).
+DONE_MARK = "✓ "
+
+
+def features_app_version() -> str:
+    return ".".join(str(n) for n in FEATURES_APP_VERSION)
+
+
+def calendar_events(calendar: dict[str, Any] | None, key: str) -> list[dict[str, Any]]:
+    """The entries of one calendar as plain dicts, sorted by start: ``uid``, ``start``, ``end`` (dates, the end the day
+    after, as Home Assistant counts all-day events), ``summary`` (done with "✓ " in front) and ``description``.
+    Entries without a readable date are left out."""
+    if not isinstance(calendar, dict):
+        return []
+    out = []
+    for raw in calendar.get(CALENDARS[key]) or []:
+        if not isinstance(raw, dict):
+            continue
+        start = parse_date(raw.get("date"))
+        end = parse_date(raw.get("end"))
+        if start is None:
+            continue
+        if end is None or end <= start:
+            end = start + timedelta(days=1)
+        title = str(raw.get("title") or "")
+        out.append({
+            "uid": str(raw.get("uid") or ""),
+            "start": start,
+            "end": end,
+            "summary": (DONE_MARK if raw.get("done") is True else "") + title,
+            "description": raw.get("description") if isinstance(raw.get("description"), str) else None,
+        })
+    out.sort(key=lambda e: (e["start"], e["summary"], e["uid"]))
+    return out
+
+
+def events_between(events: list[dict[str, Any]], start: date, end: date) -> list[dict[str, Any]]:
+    """Entries that overlap the days ``start`` up to before ``end`` (what Home Assistant asks for a view)."""
+    return [e for e in events if e["start"] < end and e["end"] > start]
+
+
+def asked_days(start: datetime, end: datetime) -> tuple[date, date]:
+    """The days of a view Home Assistant asks for (local times): from the day of ``start`` up to before the returned
+    day. An end exactly at midnight ends before that day; any later time includes its day."""
+    after = end.date()
+    if (end.hour, end.minute, end.second, end.microsecond) != (0, 0, 0, 0):
+        after += timedelta(days=1)
+    return start.date(), after
+
+
+def current_event(events: list[dict[str, Any]], today: date) -> dict[str, Any] | None:
+    """The entry of today or the next one (the state of a calendar entity), otherwise ``None``."""
+    for e in events:
+        if e["end"] > today:
+            return e
+    return None
+
+
+def todo_list_items(todo: dict[str, Any] | None, key: str) -> list[dict[str, Any]]:
+    """The items of one to-do list: "To do" those the app lets you tick off, "Notices" the others. ``uid`` is the
+    occurrence (a ticked appointment comes back as a new item), ``due`` the date, ``description`` what ticking off means.
+    Items without ``occurrence`` (app before 3.15.0) are not listed."""
+    tickable = TODO_LISTS[key]
+    out = []
+    for raw in (todo or {}).get("items") or []:
+        if not isinstance(raw, dict) or not raw.get("occurrence"):
+            continue
+        if bool(raw.get("can_mark_done")) is not tickable:
+            continue
+        out.append({
+            "uid": str(raw["occurrence"]),
+            "event_uid": str(raw.get("uid") or ""),
+            "summary": str(raw.get("title") or "")[:255],
+            "due": parse_date(raw.get("date")),
+            "description": raw.get("done_hint") if isinstance(raw.get("done_hint"), str) else None,
+        })
+    return out
+
+
+def find_todo_item(todo: dict[str, Any] | None, occurrence: str) -> dict[str, Any] | None:
+    """The item of "To do" with this occurrence that can be ticked off, otherwise ``None``."""
+    for item in todo_list_items(todo, "todo_list"):
+        if item["uid"] == occurrence:
+            return item
+    return None
+
+
+#: Why a tick-off did not happen: answer of the app (``code``) → translation key of the error in Home Assistant.
+REFUSED = {
+    "errors.activity.notManual": "todo_not_tickable",
+    "errors.activity.eventNotFound": "todo_gone",
+    "errors.activity.occurrenceChanged": "todo_changed",
+}
+
+
+def refused_key(code: str | None) -> str:
+    """Translation key for a refused tick-off; an unknown reason is ``todo_refused``."""
+    return REFUSED.get(code or "", "todo_refused")
+
+
 def parse_version(value: Any) -> tuple[int, int, int] | None:
     """``"3.10.0"`` to ``(3, 10, 0)``; a suffix such as ``-dev`` is ignored."""
     if not isinstance(value, str):
