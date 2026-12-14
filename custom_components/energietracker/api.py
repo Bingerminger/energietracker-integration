@@ -8,7 +8,7 @@ from typing import Any
 import aiohttp
 
 from .const import REQUEST_TIMEOUT
-from .logic import app_too_old, auth_headers, endpoint, unwrap
+from .logic import answer_kind, app_too_old, auth_headers, endpoint, error_code, unwrap
 
 
 class EnergietrackerError(Exception):
@@ -35,6 +35,23 @@ class AppTooOld(EnergietrackerError):
         self.version = version
 
 
+class NotSupported(EnergietrackerError):
+    """The app does not know this endpoint yet (404 for a route that came with a later version)."""
+
+
+class ReadOnlyKey(EnergietrackerError):
+    """The key may only read (``errors.auth.readOnlyKey``): a write needs a key with more rights. Not a re-login."""
+
+
+class Refused(EnergietrackerError):
+    """The app refuses a write for a reason of its own (404, 409, 422): ``code`` is its catalogue key."""
+
+    def __init__(self, status: int, code: str | None) -> None:
+        super().__init__(f"HTTP {status} {code or ''}".strip())
+        self.status = status
+        self.code = code
+
+
 class EnergietrackerClient:
     """Reads ``/api/summary`` and ``/api/todo``."""
 
@@ -43,27 +60,47 @@ class EnergietrackerClient:
         self._base = base
         self._headers = {"Accept": "application/json", **auth_headers(token)}
 
-    async def _get(self, name: str) -> dict[str, Any]:
+    async def _request(self, method: str, name: str, body: dict[str, Any] | None = None, *, optional: bool = False) -> dict[str, Any]:
+        """One call. 401 and 403 are a wrong or missing key (re-login), except the 403 of a key that may only read;
+        ``optional``: a 404 means the app does not know the endpoint yet. A write refused for a reason of the app
+        (404, 409, 422) raises :class:`Refused` with its code."""
         try:
-            async with self._session.get(
+            async with self._session.request(
+                method,
                 endpoint(self._base, name),
                 headers=self._headers,
+                json=body,
                 timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT),
                 allow_redirects=False,
             ) as resp:
-                if resp.status in (401, 403):
-                    raise InvalidAuth
-                if resp.status != 200:
-                    raise InvalidResponse(f"HTTP {resp.status}")
-                payload = await resp.json(content_type=None)
+                status = resp.status
+                try:
+                    payload = await resp.json(content_type=None)
+                except ValueError:
+                    payload = None
         except (aiohttp.ClientError, asyncio.TimeoutError) as err:
             raise CannotConnect(str(err)) from err
-        except ValueError as err:
-            raise InvalidResponse("no JSON") from err
+        code = error_code(payload)
+        kind = answer_kind(method, status, code, optional)
+        if kind == "read_only_key":
+            raise ReadOnlyKey(code)
+        if kind == "invalid_auth":
+            raise InvalidAuth
+        if kind == "not_supported":
+            raise NotSupported(name)
+        if kind == "refused":
+            raise Refused(status, code)
+        if kind != "ok":
+            raise InvalidResponse(f"HTTP {status}")
+        if payload is None:
+            raise InvalidResponse("no JSON")
         try:
             return unwrap(payload)
         except ValueError as err:
             raise InvalidResponse("no data") from err
+
+    async def _get(self, name: str) -> dict[str, Any]:
+        return await self._request("GET", name)
 
     async def todo(self) -> dict[str, Any]:
         return await self._get("todo")

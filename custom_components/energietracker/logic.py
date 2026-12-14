@@ -168,6 +168,39 @@ def unwrap(payload: Any) -> dict[str, Any]:
     return payload["data"]
 
 
+def error_code(payload: Any) -> str | None:
+    """The catalogue key of an error answer (``{"success": false, "code": "errors.auth.readOnlyKey"}``), else ``None``.
+
+    Decisions hang on this key, never on the text of the message: the text follows the language of the app.
+    """
+    code = payload.get("code") if isinstance(payload, dict) else None
+    return code if isinstance(code, str) and code else None
+
+
+def answer_kind(method: str, status: int, code: str | None, optional: bool = False) -> str:
+    """What an answer of the app means for the integration (api.EnergietrackerClient raises accordingly):
+
+    * ``ok``: 200, or 201 for a write;
+    * ``read_only_key``: 403 ``errors.auth.readOnlyKey``, the key may only read. A write needs another key; this is no
+      re-login, the reading goes on;
+    * ``invalid_auth``: any other 401 or 403, the key is wrong or missing (Home Assistant asks for a new one);
+    * ``not_supported``: 404 of an endpoint marked ``optional``, it came with a later version of the app;
+    * ``refused``: a write the app turns down for a reason of its own (404 gone, 409 changed meanwhile, 422 not allowed);
+    * ``invalid_response``: anything else.
+    """
+    if status == 403 and code == "errors.auth.readOnlyKey":
+        return "read_only_key"
+    if status in (401, 403):
+        return "invalid_auth"
+    if status == 404 and optional:
+        return "not_supported"
+    if method.upper() != "GET" and status in (404, 409, 422):
+        return "refused"
+    if status == 200 or (status == 201 and method.upper() != "GET"):
+        return "ok"
+    return "invalid_response"
+
+
 def meter_sensor_keys(meter: dict[str, Any]) -> list[str]:
     """Which sensors a meter gets.
 
