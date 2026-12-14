@@ -30,8 +30,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnergietrackerConfigEntr
     session = async_get_clientsession(hass, verify_ssl=bool(entry.data.get(CONF_VERIFY_SSL, True)))
     client = EnergietrackerClient(session, entry.data[CONF_URL], entry.data.get(CONF_TOKEN))
     coordinator = EnergietrackerCoordinator(hass, entry, client)
-    await coordinator.async_config_entry_first_refresh()
+    # Before the first fetch: when it fails, "Download diagnostics" still finds the coordinator and its last error
     entry.runtime_data = coordinator
+    await coordinator.async_config_entry_first_refresh()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

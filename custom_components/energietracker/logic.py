@@ -14,6 +14,7 @@ The integration reads two endpoints:
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+import ipaddress
 import re
 from typing import Any
 import unicodedata
@@ -595,3 +596,135 @@ def register_device(registry: Any, config_entry_id: str, device_info: Any) -> An
     if from_info is not None:
         return from_info(config_entry_id=config_entry_id, device_info=device_info)
     return registry.async_get_or_create(config_entry_id=config_entry_id, **device_info)
+
+
+# ── Diagnostics (integration 1.3.0, issue #86) ─────────────────────────────
+#
+# "Download diagnostics" often ends up attached to a public issue. Titles name suppliers and meters, amounts and dates
+# are the household's own. So the file shows the structure, not the content: every field of the answers stays, but a
+# text, an id, a date or a number only as its kind. An allow-list keeps what helps to find a fault and says nothing about
+# the household: versions, counts, units, currency, kinds and flags. The key never appears, the address only as its kind.
+
+#: Fields whose value stays in the diagnostics (everything else shows only its kind).
+DIAGNOSTICS_KEEP = frozenset({
+    # versions of the answers and of the app
+    "summary_version", "todo_version", "calendar_version", "app_version",
+    # counts
+    "count", "overdue", "soon", "due", "warnings",
+    # units, currency, kinds and states (values the app defines, never typed in by a person)
+    "currency", "unit", "consumption_unit", "utility", "utility_label", "role", "capture", "verdict", "kind", "severity",
+    "projection_missing", "done_means",
+})
+
+#: What a masked value shows instead of itself.
+MASK_TEXT, MASK_NUMBER, MASK_DATE, MASK_DATETIME = "<text>", "<number>", "<date>", "<datetime>"
+
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_ISO_DATETIME = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}")
+
+#: Host names that only resolve at home (besides private addresses and names without a dot).
+LOCAL_SUFFIXES = (".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain", ".fritz.box")
+
+
+def mask(value: Any, key: str | None = None) -> Any:
+    """A value of an answer as the diagnostics show it: structure and kind, the content only for DIAGNOSTICS_KEEP.
+
+    Dictionaries keep their keys (field names of the API), lists their length; ``None`` and true/false stay (they say
+    whether a value is there). An empty text stays empty.
+    """
+    if isinstance(value, dict):
+        return {str(k): mask(v, str(k)) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [mask(v, key) for v in value]
+    if value is None or isinstance(value, bool):
+        return value
+    if key in DIAGNOSTICS_KEEP and isinstance(value, (int, float, str)):
+        return value
+    if isinstance(value, (int, float)):
+        return MASK_NUMBER
+    if isinstance(value, str):
+        if value == "":
+            return ""
+        if _ISO_DATE.match(value):
+            return MASK_DATE
+        if _ISO_DATETIME.match(value):
+            return MASK_DATETIME
+        return MASK_TEXT
+    return f"<{type(value).__name__}>"
+
+
+def host_kind(host: str) -> str:
+    """``ip_private``, ``ip_public``, ``local_name`` (only at home) or ``domain``: what kind of address, not which."""
+    host = (host or "").strip("[]").lower()
+    if not host:
+        return "none"
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        if "." not in host or host.endswith(LOCAL_SUFFIXES):
+            return "local_name"
+        return "domain"
+    return "ip_private" if ip.is_private or ip.is_loopback or ip.is_link_local else "ip_public"
+
+
+def url_view(url: Any) -> dict[str, Any]:
+    """The address of the app as the diagnostics show it: scheme, port, whether a sub-folder follows, kind of host."""
+    parts = urlsplit(url if isinstance(url, str) else "")
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    return {
+        "scheme": parts.scheme or None,
+        "host": host_kind(parts.hostname or ""),
+        "port": port,
+        "sub_folder": bool(parts.path.strip("/")),
+    }
+
+
+def entry_view(entry_data: dict[str, Any]) -> dict[str, Any]:
+    """The settings of the entry without the key: only whether one is set."""
+    return {
+        "url": url_view(entry_data.get("url")),
+        "token": "set" if clean_token(entry_data.get("token")) else "empty",
+        "verify_ssl": bool(entry_data.get("verify_ssl", True)),
+    }
+
+
+def entity_view(platform: str, translation_key: str | None, disabled: bool, state: Any) -> dict[str, Any]:
+    """One entity: platform, its key in the translations, whether it is switched off and whether it has a value."""
+    if state is None or state in ("unavailable", "unknown"):
+        shown = state
+    else:
+        shown = "<value>"
+    return {"platform": platform, "translation_key": translation_key, "disabled": bool(disabled), "state": shown}
+
+
+def error_view(err: BaseException | None) -> dict[str, Any] | None:
+    """The last error of the coordinator: its class and translation key, never its message (it may hold the address)."""
+    if err is None:
+        return None
+    return {"type": type(err).__name__, "translation_key": getattr(err, "translation_key", None)}
+
+
+def diagnostics(
+    *,
+    entry_data: dict[str, Any],
+    versions: dict[str, Any],
+    last_update_success: bool,
+    last_exception: BaseException | None,
+    answers: dict[str, Any],
+    entities: list[dict[str, Any]],
+    issues: list[str],
+) -> dict[str, Any]:
+    """Everything "Download diagnostics" shows. ``answers``: the last answers of the app by endpoint (``summary``,
+    ``todo`` …), masked here; ``issues``: translation keys of the open repair issues of this entry."""
+    return {
+        "versions": {k: v for k, v in versions.items()},
+        "entry": entry_view(entry_data),
+        "last_update_success": bool(last_update_success),
+        "last_error": error_view(last_exception),
+        "issues": sorted(set(issues)),
+        "entities": sorted(entities, key=lambda e: (str(e.get("platform")), str(e.get("translation_key")))),
+        "answers": {name: mask(answer) for name, answer in answers.items()},
+    }
