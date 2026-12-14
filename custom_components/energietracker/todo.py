@@ -22,7 +22,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .api import CannotConnect, EnergietrackerError, InvalidAuth, ReadOnlyKey, Refused
 from .const import DOMAIN
 from .coordinator import EnergietrackerConfigEntry, EnergietrackerCoordinator, instance_id, read_only_key_issue_id
-from .logic import TODO_LISTS, find_todo_item, refused_key, todo_list_items
+from .logic import TODO_LISTS, find_todo_item, refused_key, tick_refusal, todo_list_items
 from .sensor import EnergietrackerEntity
 
 PARALLEL_UPDATES = 1   # one tick-off at a time
@@ -68,13 +68,11 @@ class EnergietrackerTodoList(EnergietrackerEntity, TodoListEntity):
     async def async_update_todo_item(self, item: TodoItem) -> None:
         """Only ticking off: the item as it is, status completed. Anything else is refused with a reason."""
         current = find_todo_item(self.coordinator.data.todo, str(item.uid or ""))
-        if current is None:
+        refusal = tick_refusal(current, item.summary, item.due, item.description, item.status == TodoItemStatus.COMPLETED)
+        if refusal == "todo_gone":
             await self.coordinator.async_refresh()
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="todo_gone")
-        if item.status != TodoItemStatus.COMPLETED:
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="todo_undo_in_app")
-        if (item.summary or "") != current["summary"] or item.due != current["due"] or (item.description or None) != current["description"]:
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="todo_read_only")
+        if refusal is not None:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key=refusal)
         entry = self.coordinator.config_entry
         try:
             await self.coordinator.client.todo_done(current["event_uid"], current["uid"])

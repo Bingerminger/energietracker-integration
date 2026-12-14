@@ -647,6 +647,22 @@ def find_todo_item(todo: dict[str, Any] | None, occurrence: str) -> dict[str, An
     return None
 
 
+def tick_refusal(current: dict[str, Any] | None, summary: Any, due: Any, description: Any, completed: bool) -> str | None:
+    """Why a change from the list "To do" is refused (translation key), ``None`` for a plain tick-off.
+
+    Home Assistant sends the whole item back (the card: rename, status, description, due date). Only the status may
+    change, and only to completed: a gone item first, then a changed text, date or description (``todo_read_only``,
+    also when the status stays), then un-ticking (``todo_undo_in_app``: undo is in Energietracker).
+    """
+    if current is None:
+        return "todo_gone"
+    if (summary or "") != current["summary"] or due != current["due"] or (description or None) != current["description"]:
+        return "todo_read_only"
+    if not completed:
+        return "todo_undo_in_app"
+    return None
+
+
 #: Why a tick-off did not happen: answer of the app (``code``) → translation key of the error in Home Assistant.
 REFUSED = {
     "errors.activity.notManual": "todo_not_tickable",

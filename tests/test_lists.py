@@ -109,6 +109,16 @@ class TodoListTest(unittest.TestCase):
         self.assertIsNone(logic.find_todo_item(TODO, "reading-gas-m1@2026-11-01"), "a notice is never ticked off")
         self.assertIsNone(logic.find_todo_item(TODO, "reminder-r2@2025-12-10"), "another occurrence")
 
+    def test_only_ticking_off_passes(self):
+        cur = logic.find_todo_item(TODO, "reminder-r2@2026-12-10")
+        same = (cur["summary"], cur["due"], cur["description"])
+        self.assertIsNone(logic.tick_refusal(cur, *same, True), "the card sends the item as it is, status completed")
+        self.assertEqual("todo_gone", logic.tick_refusal(None, *same, True))
+        self.assertEqual("todo_read_only", logic.tick_refusal(cur, "anders", cur["due"], cur["description"], False), "rename")
+        self.assertEqual("todo_read_only", logic.tick_refusal(cur, cur["summary"], date(2030, 1, 1), cur["description"], False), "new date")
+        self.assertEqual("todo_read_only", logic.tick_refusal(cur, cur["summary"], cur["due"], "Notiz", True), "new description")
+        self.assertEqual("todo_undo_in_app", logic.tick_refusal(cur, *same, False), "un-ticking")
+
     def test_reasons_of_the_app(self):
         self.assertEqual("todo_not_tickable", logic.refused_key("errors.activity.notManual"))
         self.assertEqual("todo_gone", logic.refused_key("errors.activity.eventNotFound"))
@@ -154,9 +164,8 @@ class ListSourceTest(unittest.TestCase):
                       "TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM\n            if TODO_LISTS[key] else TodoListEntityFeature(0)", todo)
         for feature in ("CREATE_TODO_ITEM", "DELETE_TODO_ITEM", "MOVE_TODO_ITEM", "SET_DUE_DATETIME"):
             self.assertNotIn(feature, todo, feature)
-        # a change of due date or description is refused, only the status may change
-        self.assertIn('item.due != current["due"]', todo)
-        self.assertIn('(item.description or None) != current["description"]', todo)
+        # a change of due date or description is refused, only the status may change (logic.tick_refusal, tested below)
+        self.assertIn("tick_refusal(current, item.summary, item.due, item.description, item.status == TodoItemStatus.COMPLETED)", todo)
         self.assertIn("todo_done(current[\"event_uid\"], current[\"uid\"])", todo)
 
     def test_readme_names_them_in_both_halves(self):
