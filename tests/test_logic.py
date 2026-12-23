@@ -295,6 +295,10 @@ class PayoutTest(unittest.TestCase):
         self.assertEqual(462.14, logic.meter_value(EINSPEISUNG, "payouts_open"))
         self.assertEqual(479.9, logic.meter_value(EINSPEISUNG, "payouts_open_at_settle"))
         self.assertEqual(522.14, logic.meter_value(EINSPEISUNG, "balance"), "the balance stays the claim")
+        planned = dict(EINSPEISUNG, contract=dict(EINSPEISUNG["contract"], payouts_received=0.0, payouts_paid_to_date=420.0))
+        self.assertEqual(420.0, logic.meter_value(planned, "payouts_received"),
+                         "with an advance plan (app 3.15) the sensor shows what the card shows: advances plus payouts")
+        self.assertEqual(logic.meter_sensor_keys(EINSPEISUNG), logic.meter_sensor_keys(planned))
         for key in logic.PAYOUT_SENSORS:
             self.assertEqual(("monetary", None), logic.meter_kind(EINSPEISUNG, key), key)
             self.assertIsNone(logic.meter_value(dict(EINSPEISUNG, contract=None), key), key)

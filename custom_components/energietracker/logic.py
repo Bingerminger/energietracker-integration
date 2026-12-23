@@ -293,6 +293,13 @@ def meter_value(meter: dict[str, Any], key: str) -> float | int | None:
         return (meter.get("tank") or {}).get("stock")
     if key == "tank_level":
         return (meter.get("tank") or {}).get("percent")
+    if key == "payouts_received":
+        # Energietracker 3.15.0: with an advance plan at the feed-in, "already paid out" on the balance card is the
+        # advances up to today plus the payouts outside the plan (``payouts_paid_to_date``); ``payouts_received`` then
+        # counts only the payouts outside the plan. Older apps do not send the field.
+        contract = meter.get("contract") or {}
+        paid = contract.get("payouts_paid_to_date")
+        return paid if paid is not None else contract.get("payouts_received")
     if key in PAYOUT_SENSORS:
         return (meter.get("contract") or {}).get(key)
     raise KeyError(key)
